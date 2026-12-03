@@ -4276,3 +4276,81 @@ banner and shows the data look.
    the data for magic, the page) were not repeated; their questions are open, above all how the shaders fare on
    ANGLE over Direct3D and Metal.
 
+## 35. A magic system as a switch: magic that changes the world, and the Realm beyond the veil (2026-12-03)
+
+The owner asked for a magic system "maybe a separate realm, maybe magic effects on the world", explored beyond the
+physics, with a switch to have it or not. Sections 30 and 31 made mana, which by itself changes nothing of the world,
+and a layer in which spent mana warms it. This section adds two layers and makes the switch lay the whole system.
+Every rule is invented [INVENTED] and every answer and description says so; the plain world is untouched.
+
+### 35.1 The layers
+
+- **realm** (`data/fantasy/realm.yaml`, needs magic; `processes/realm_veil.py`): the Realm, a second land on the
+  same sphere beyond a veil, made of mana. It stands where the world's mana is at least 30 thaum/km² and climbs 900 m
+  for each e-folding above that; below, the Void opens (with a floor at 0.5 thaum/km²). A spire rises 1,500 m higher
+  at each wellspring. Light runs downhill over the Realm as water over the world (the library's routing), into the
+  Void or a still pool, each cell shedding the mana its world cell makes, so the Realm has rivers of light. Its lands
+  follow the aspect that leads the mana (deep: crystal steppe; ember: cinder waste; elder: standing stones; verdant:
+  everwood; tempest: storm reach; none: ash plain). The veil between it and the world is thin where magic runs wild
+  and along the ley lines (0.4 on a plate or river line, 0.9 at a nexus) and torn at a wellspring. It changes nothing
+  of the world: it runs once, after the climate has settled.
+- **enchanted** (`data/fantasy/enchanted.yaml`, needs magic-warming and realm, so it lays all four): magic that
+  changes the world. **Stormcalling** (`processes/stormcalling.py`): over land, tempest mana calls 1.5 mm a month of
+  water into the air for each thaum/km², through the group `moisture_source`, which Moisture reads in the next round,
+  so it falls as rain downwind: the world's weather, rivers, soils and plants change with it. **Wonders**
+  (`processes/wonders.py`): where the mana gathers it works a wonder, by the first rule that holds: sky isles at a
+  wellspring on land, crystal wastes where wild magic is at least 0.5, ember fields (ember mana from 85), rime groves
+  (frozen mana from 520), storm crowns (tempest mana from 8.5 on land from 800 m), everbloom (verdant mana from 58),
+  glimmer sea (tempest mana from 2.9 over the sea). A wonder is a reading of the mana: nothing reads it.
+- **The switch.** The control panel's box, now **Magic**, lays `enchanted`, and its default world is
+  `worlds/first-enchanted.zarr` (the box's earlier world, `worlds/first-magic.zarr` of the layer magic alone, gives
+  way to it, and an upgrade deletes both, as it does the plain default world). Cleared, the world is the plain world.
+
+### 35.2 What it does to the default world (preview mesh, seed 20261004) [MEASURED on 2026-12-03]
+
+| | plain | + magic-warming | the whole system (enchanted) |
+|---|---|---|---|
+| rain on land, the year's mean | 71.4 mm/month | 75.3 | 83.0 |
+| the planet's mean surface temperature | 287.53 K | 288.47 | 288.47 |
+| land cells whose biome differs from the plain world's | | 423 of 2,829 | 635 of 2,829 |
+| hot desert / semi-desert, cells | 86 / 44 | | 49 / 11 |
+
+- The climate settles in 42 rounds; the build takes 144 s (the plain world 82 s), over the preview profile's 120 s,
+  and the world says so.
+- Wonders: 31 sky isles, 75 crystal wastes, 78 ember fields, 109 rime groves, 13 storm crowns, 263 everbloom, 252
+  cells of glimmer sea.
+- The Realm: 37.5 % of the sphere, a third of it over the world's sea; 34 spires; 1,459 cells through which light
+  from higher ground runs; 50 thin places (veil at least 0.9).
+
+### 35.3 The viewer
+
+- **World / The Realm**, a switch in the illustrated look on a world with the layer realm. The Realm is drawn by the
+  same shaders from its own fields, in its own colours: the Void as night with stars, its shore glowing, rivers of
+  light in gold, its lands with signs of their own (crystals, standing stones, flames, storms' bolts), and names in a
+  tongue of their own, made up from the seed. The legend says it is invented. The finer cells of section 33 are the
+  world's and are not shown in the Realm.
+- **Magic on the map** now also draws the wonders (a small picture of each, the rarest first, none on another) and
+  the thin places (a ring, in both the world and the Realm). Each line of the legend says invented.
+- `tools/viewer_check.py` checks the Realm (its Void drawn dark, its land not, the legend) and counts the wonders and
+  thin places; its clicks now wait until the drawings asked for are drawn: without a graphics card a few drawings in
+  a row took longer than a click waits, and the check stalled on the magic world (and once on the plain one).
+
+### 35.4 Checked
+
+- `tests/test_enchanted.py` (8 tests): the layers off by default and laid with what they need; the Realm alone
+  outside the climate's rounds and Stormcalling inside them; every constant and answer labelled invented; the Realm's
+  height, Void and floor; its lands by aspect and the spire; light downhill, gathered, into the Void; the veil; each
+  wonder by its rule, the first rule winning; the water called in proportion, over land only.
+- The "why" answers of every new field were read on a sky isle, a glimmer sea, a spire, the Void and the everwood;
+  three were wrong (a stray number after the height, and no sentence for the Void and the sea) and were given cases.
+- `tools/viewer_check.py` on the magic world: every check passes, with 821 wonders and 34 thin places drawn.
+
+### 35.5 Limits
+
+1. The thresholds were set by eye on this one world (so that each wonder covers a few per cent of its land at most).
+2. The build takes longer than the preview profile allows, and the world's banner says so.
+3. The Realm is as coarse as the mesh, and drawn only in the one headless browser, as everything since section 32.
+4. Stormcalling adds water rather than moving it, so the world's water budget gains what it calls; a world of magic
+   is wetter than its rain and evaporation alone would make it.
+5. The workflow does not build the magic world on each system: only the layer magic is checked there.
+

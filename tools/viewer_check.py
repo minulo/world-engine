@@ -41,6 +41,13 @@ def settled(page):
     page.evaluate("() => { draw(); gl.readPixels(0, 0, 1, 1, gl.RGBA, gl.UNSIGNED_BYTE, new Uint8Array(4)); }")
 
 
+def click(page, selector):
+    """Click a part of the page once the drawings asked for have been drawn: without a graphics card a drawing takes
+    seconds, a few in a row can take longer than a click waits, and the click would time out while the page is busy."""
+    settled(page)
+    page.click(selector, timeout=180000)
+
+
 def drawing(page, out, problems):
     """The illustrated look and the zoom, on a page that has just opened."""
     zoom = lambda: page.evaluate("state.zoom")                                                    # noqa: E731
@@ -83,12 +90,12 @@ def drawing(page, out, problems):
             problems.append(f"the drawing shows the {name} cell {got['id']} as {got['near']}")
     # the buttons
     start = zoom()
-    page.click("#zoomin")
+    click(page, "#zoomin")
     closer = zoom()
-    page.click("#zoomout")
-    page.click("#zoomout")
+    click(page, "#zoomout")
+    click(page, "#zoomout")
     further = zoom()
-    page.click("#zoomreset")
+    click(page, "#zoomreset")
     print(f"zoom buttons: {start:.2f}, + {closer:.2f}, - - {further:.2f}, whole world {zoom():.2f}")
     if not (closer > start > further) or abs(zoom() - start) > 1e-9:
         problems.append(f"the zoom buttons: {start}, {closer}, {further}, {zoom()}")
@@ -119,7 +126,7 @@ def drawing(page, out, problems):
               f"the place under the pointer moved by at most {moved:.2f} degrees")
         if not (z1 > z0 and abs(z2 - 2 * z1) < 1e-6 and abs(z3 - z1) < 1e-6 and z4 > z3) or moved > 0.6:
             problems.append(f"zooming on {view}: {z0}, {z1}, {z2}, {z3}, {z4}; the place under the pointer moved by {moved} degrees")
-    page.click("#zoomreset")
+    click(page, "#zoomreset")
     page.focus("#gl")
     page.keyboard.press("+")
     k1 = zoom()
@@ -144,7 +151,7 @@ def drawing(page, out, problems):
           f"two fingers apart {fingers['z0']:.2f} to {fingers['z1']:.2f}, a trackpad's gesture to {fingers['z2']:.2f}")
     if not (k1 > 0.92 > k2 and turned > 0 and abs(fingers["z1"] - 2 * fingers["z0"]) < 1e-6 and abs(fingers["z2"] - 1.5 * fingers["z1"]) < 1e-6) or fingers["selected"]:
         problems.append(f"zooming by keys or fingers: {k1}, {k2}, {turned}, {fingers}")
-    page.click("#zoomreset")
+    click(page, "#zoomreset")
     # the seasons: the month's snow and rivers
     if page.evaluate("!!(state.map.flow && state.map.flow.length > 1)"):
         whole, off = page.evaluate("state.map.riverCount"), page.is_disabled("#month")
@@ -162,22 +169,22 @@ def drawing(page, out, problems):
         print(f"seasons: parts of rivers in the year's mean {whole}, in month 1 {flows[0]}, in month 7 {flows[1]}; the month's slider off before {off}, on with the seasons {on}")
         if not (off and on) or flows[0] == flows[1] or page.evaluate("state.map.riverCount") != whole:
             problems.append(f"the seasons do not change the drawing: {whole}, {flows}, slider {off}, {on}")
-    page.click("#viewflat")
+    click(page, "#viewflat")
     settled(page)
     page.screenshot(path=str(out / "drawing_flat.png"), timeout=120000)
-    page.click("#viewglobe")
+    click(page, "#viewglobe")
     page.evaluate("() => { const m = state.map, i = m.sea.findIndex((v, k) => !v && m.height[k] > 300); "
                   "if (i >= 0) { state.lat0 = Math.asin(state.mesh.xyz[i * 3 + 2]) * 180 / Math.PI; "
                   "state.lon0 = Math.atan2(state.mesh.xyz[i * 3 + 1], state.mesh.xyz[i * 3]) * 180 / Math.PI; } state.zoom = 6; draw(); }")
     settled(page)
     page.screenshot(path=str(out / "drawing_close.png"), timeout=120000)
-    page.click("#zoomreset")
+    click(page, "#zoomreset")
     # choosing a field shows the data; the button brings the drawing back
     field = page.eval_on_selector("#field", "e => e.value")
     page.select_option("#field", field)
     page.wait_for_timeout(500)
     data = page.evaluate("state.look")
-    page.click("#lookmap")
+    click(page, "#lookmap")
     page.wait_for_timeout(300)
     back = page.evaluate("state.look")
     settled(page)
@@ -188,7 +195,7 @@ def drawing(page, out, problems):
 
 def atlas(page, out, problems):
     """The sheet over the map: invented names, marked as such; the compass and cartouche; the magic layer's marks."""
-    page.click("#zoomreset")
+    click(page, "#zoomreset")
     settled(page)
     names = page.evaluate("Atlas.placed.slice()")
     legend = page.inner_text("#legend")
@@ -204,7 +211,8 @@ def atlas(page, out, problems):
     if page.is_visible("#magicrow"):
         page.check("#magic")
         page.wait_for_function("!!Atlas.magic", timeout=60000)
-        marks = page.evaluate("({plate: Atlas.magic.plate.length, river: Atlas.magic.river.length, nexus: Atlas.magic.nexus.length, springs: Atlas.magic.springs.length})")
+        marks = page.evaluate("({plate: Atlas.magic.plate.length, river: Atlas.magic.river.length, nexus: Atlas.magic.nexus.length, springs: Atlas.magic.springs.length,"
+                              " wonders: Atlas.magic.wonders.length, thin: Atlas.magic.thin.length})")
         settled(page)
         page.screenshot(path=str(out / "drawing_magic.png"), timeout=120000)
         legend = page.inner_text("#legend")
@@ -212,6 +220,43 @@ def atlas(page, out, problems):
         if not (marks["plate"] + marks["river"]) or not marks["springs"] or "wellspring" not in legend:
             problems.append(f"the magic layer: {marks}, legend {legend[-200:]!r}")
         page.uncheck("#magic")
+
+
+def realm(page, out, problems):
+    """The Realm of the layer realm, where the world carries it: the switch shows it, drawn from its own fields, the
+    legend says it is invented, a cell of its Void is drawn dark and one of its land is not; and back to the world."""
+    if not page.is_visible("#realmrow"):
+        print("realm: this world carries no Realm")
+        return
+    click(page, "#zoomreset")
+    click(page, "#seerealm")
+    page.wait_for_function("state.map && state.map.kind === 'realm'", timeout=60000)
+    seen = page.evaluate("""() => {
+        const m = state.map, mesh = state.mesh, n = m.sea.length, out = {};
+        const ring = (i) => [i, ...Array.from(mesh.nbr.slice(i * 6, i * 6 + 6)).filter((j) => j >= 0)];
+        const wide = (i) => [...new Set(ring(i).flatMap(ring))];
+        for (const [name, v] of [["void", 1], ["land", 0]]) {
+            let id = -1;
+            for (let i = 0; i < n && id < 0; i++) if (wide(i).every((j) => !!m.sea[j] === !!v)) id = i;
+            if (id < 0) continue;
+            state.lat0 = Math.asin(mesh.xyz[id * 3 + 2]) * 180 / Math.PI; state.lon0 = Math.atan2(mesh.xyz[id * 3 + 1], mesh.xyz[id * 3]) * 180 / Math.PI;
+            state.zoom = 12; draw();
+            const px = new Uint8Array(4); gl.readPixels(Math.floor(canvas.width / 2), Math.floor(canvas.height / 2), 1, 1, gl.RGBA, gl.UNSIGNED_BYTE, px);
+            out[name] = { id, pixel: Array.from(px).slice(0, 3) };
+        }
+        state.zoom = 0.92; draw();
+        return { ...out, rivers: m.riverCount, kind: m.kind };
+    }""")
+    settled(page)
+    page.screenshot(path=str(out / "drawing_realm.png"), timeout=120000)
+    legend = page.inner_text("#legend")
+    print(f"realm: the Realm drawn with {seen['rivers']} parts of rivers of light; a Void cell {seen.get('void')}, a land cell {seen.get('land')}; "
+          f"the legend says it is invented: {'invented' in legend and 'Realm' in legend}")
+    dark = lambda c: sum(c) < 200                                                                  # noqa: E731
+    if not seen.get("void") or not seen.get("land") or not dark(seen["void"]["pixel"]) or dark(seen["land"]["pixel"]) or "invented" not in legend:
+        problems.append(f"the Realm: {seen}, legend {legend[:200]!r}")
+    click(page, "#seeworld")
+    page.wait_for_function("state.map && state.map.kind === 'world'", timeout=60000)
 
 
 def finer(page, out, problems):
@@ -284,7 +329,7 @@ def finer(page, out, problems):
     print(f"finer cells: the pointer is told {status!r}; further out they are let go of: {gone}")
     if "finer cell" not in status or not gone:
         problems.append(f"the finer cells: status {status!r}, let go of further out {gone}")
-    page.click("#zoomreset")
+    click(page, "#zoomreset")
 
 
 def check(store, out_dir, fields, query="", no_class=None):
@@ -306,6 +351,7 @@ def check(store, out_dir, fields, query="", no_class=None):
         if "field=" not in query and "look=" not in query and page.evaluate("canDraw()"):
             drawing(page, out, problems)
             atlas(page, out, problems)
+            realm(page, out, problems)
             finer(page, out, problems)
         names = fields or [page.eval_on_selector("#field", "e => e.value")]
         for name in names:

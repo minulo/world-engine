@@ -22,6 +22,9 @@ A world with the invented layer magic (mana), worlds\first-magic.zarr.
 scripts\run.cmd -Fantasy magic-warming
 The same, and spent mana also warms the world: worlds\first-magic-warming.zarr.
 .EXAMPLE
+scripts\run.cmd -Fantasy enchanted
+The whole magic system (mana, its effects on the world, the Realm beyond the veil): worlds\first-enchanted.zarr.
+.EXAMPLE
 scripts\run.cmd -Check
 Install, build, serve, fetch the page and /api/world, stop (for CI).
 #>

@@ -98,7 +98,7 @@ def contained(small, large, where=""):
 
 def test_the_layer_is_off_by_default_and_only_adds_when_asked():
     plain, magic = Parameters(DATA), Parameters(DATA, fantasy=MAGIC)
-    assert fantasy_layers(DATA) == ["magic", "magic-warming"]
+    assert fantasy_layers(DATA) == ["enchanted", "magic", "magic-warming", "realm"]
     assert plain.fantasy == [] and "Mana" not in plain["models"]["slots"] and "fantasy" not in plain["models"]
     for stem in ("models", "fields", "tables", "explanations"):          # off: the files as written, word for word
         assert plain.text[stem] == (DATA / f"{stem}.yaml").read_text(encoding="utf-8")
@@ -179,7 +179,7 @@ def test_every_constant_and_rule_of_the_layer_is_labelled_invented():
 
 
 def test_a_layer_that_is_unknown_named_twice_or_would_change_an_entry_is_refused(tmp_path):
-    with pytest.raises(ParameterError, match="there is no fantasy layer named 'dragons' \\(there are: magic, magic-warming\\)"):
+    with pytest.raises(ParameterError, match="there is no fantasy layer named 'dragons' \\(there are: enchanted, magic, magic-warming, realm\\)"):
         Parameters(DATA, fantasy=("dragons",))
     with pytest.raises(ParameterError, match="the fantasy layer magic is named twice"):
         Parameters(DATA, fantasy=("magic", "magic"))

@@ -6,6 +6,7 @@
 #   scripts/run.sh --no-browser            serve without opening a browser
 #   scripts/run.sh --fantasy magic         a world with the invented layer magic (mana), worlds/first-magic.zarr
 #   scripts/run.sh --fantasy magic-warming   ... in which spent mana also warms the world, worlds/first-magic-warming.zarr
+#   scripts/run.sh --fantasy enchanted     the whole magic system (mana, its effects on the world, the Realm), worlds/first-enchanted.zarr
 #   scripts/run.sh --check                 install, build, serve, fetch the page and /api/world, stop (for CI)
 #
 # Each step is skipped when it is done already: the environment .venv, the packages of requirements.lock (installed
@@ -14,7 +15,7 @@ set -eu
 
 ROOT=$(CDPATH='' cd -- "$(dirname -- "$0")/.." && pwd)
 PROFILE=preview WORLD='' SEED='' FANTASY='' PORT=8765 HOST=127.0.0.1 PYTHON='' OPEN=--open CHECK=''
-usage() { sed -n '2,12p' "$0" | sed 's/^# \{0,1\}//'
+usage() { sed -n '2,13p' "$0" | sed 's/^# \{0,1\}//'
           echo "Options: --world PATH --profile NAME --seed N --fantasy LAYER --port N --host ADDRESS --python EXE --no-browser --check"; }
 while [ $# -gt 0 ]; do
     case "$1" in

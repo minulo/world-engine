@@ -202,6 +202,13 @@ not stored; section 33), and draws from those. Over the map lie place names, a c
 seas, highlands, the largest rivers, lakes) is the world's own. On a world with the invented layer magic, a box draws
 its ley lines and wellsprings (section 34).
 
+**A magic system, as a switch.** The control panel's box **Magic** (or `--fantasy enchanted`) builds a world with the
+whole invented magic system: mana, which then changes the world (its heat warms it, tempest mana calls rain over
+land, and where it gathers it works wonders: sky isles, crystal wastes, ember fields, rime groves, storm crowns,
+everbloom, glimmer sea); and **the Realm**, a second land beyond the veil made of the world's mana, with a Void,
+rivers of light and spires, shown in the viewer with the switch **World / The Realm**. Without the box the world is
+the plain world, bit for bit. Every rule of it is invented and says so (docs/BUILD_NOTES.md, section 35).
+
 In the viewer: choose a field, drag to turn the globe, switch to the flat map, play
 the months, and click a cell for its values and its "why" answer. For elevation, ocean_mask, plate_id
 and crust_type a second slider plays the geological history as a film, one picture every 10 My. The fields

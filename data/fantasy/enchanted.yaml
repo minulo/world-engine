@@ -1,0 +1,93 @@
+# The fantasy layer "enchanted": the whole magic system, and magic that changes the world. It needs the layers
+# magic-warming (which needs magic) and realm, which the engine lays first, so `--fantasy enchanted` lays all four.
+#
+# Off unless asked for: `python -m worldengine build --fantasy enchanted`, `scripts/run.sh --fantasy enchanted`, or the
+# control panel's box "Magic". With it the world is no longer the plain world: spent mana warms it (magic-warming),
+# tempest mana calls water into the air over land, which falls as rain downwind (Stormcalling), and where the mana
+# gathers it works wonders (Wonders). Without it nothing of this is there: the switch is the choice of the layer.
+#
+# [INVENTED] marks a rule of the fantasy layer: made up, not a claim about any real world. Every constant below is one.
+about: "Magic that changes the world: with the mana, its warmth and the Realm, tempest mana calls water into the air over land, which falls as rain downwind, and where the mana gathers it works wonders (sky isles at the wellsprings, crystal wastes where magic runs wild, ember fields, rime groves, storm crowns, everbloom, glimmer sea). Needs the layers magic-warming and realm. Invented: a rule of this layer is no claim about any real world."
+needs: [magic-warming, realm]
+adds:
+  models:
+    slots:
+      Stormcalling:
+        implementation: worldengine.processes.stormcalling:Stormcalling
+        standing: Invented
+        model: "Invented: over land, tempest mana calls water out of the ground and the plants into the air, in proportion, the same in every month, through the group moisture_source; the air carries it and it falls as rain downwind."
+        ignores: "Everything real: the layer is invented. Within its own rules: where the water called comes from (it is added, not moved), the seasons, and any limit to how much the air can take up."
+        wrong_where: "Everywhere, as a claim about any real world: it is not one."
+        writes: [called_water]
+        constants:
+          water_mm_month_per_thaum_km2: 1.5      # the water called for each thaum/km² of tempest mana, mm a month [INVENTED; the
+                                                 #  land's tempest mana is about 6 thaum/km² on the default world, so about 9 mm a
+                                                 #  month, against tens of mm that soil and plants return: docs/BUILD_NOTES.md, section 35]
+      Wonders:
+        implementation: worldengine.processes.wonders:WorldWonders
+        standing: Invented
+        model: "Invented: where the mana gathers it works a wonder, by the first rule that holds: sky isles at a wellspring on land, crystal wastes where magic runs wild, ember fields, rime groves, storm crowns on high land, everbloom, each where enough mana of its aspect stands, and glimmer sea where tempest mana stands over the sea."
+        ignores: "Everything real: the layer is invented. Within its own rules: the seasons, and how wonders would change the climate, soil or plants around them."
+        wrong_where: "Everywhere, as a claim about any real world: it is not one."
+        writes: [wonder]
+        constants:                               # the least of each for a wonder [INVENTED, all; set so that each wonder covers a
+                                                 #  few per cent of the land of the default world at most: docs/BUILD_NOTES.md, section 35]
+          crystal_wild_from: 0.5
+          ember_from_thaum_km2: 85.0
+          rime_from_thaum_km2: 520.0
+          storm_crown_from_thaum_km2: 8.5
+          storm_crown_from_m: 800.0
+          bloom_from_thaum_km2: 58.0
+          glimmer_from_thaum_km2: 2.9
+  fields:
+    fields:
+      called_water:
+        {family: "Magic (invented)", unit: mm/month, shape: month_cell, kind: number, range: [0, 1.0e+4],
+         description: "Invented, the fantasy layer enchanted: water that tempest mana calls into the air over land, a member of moisture_source; it falls as rain downwind."}
+      wonder:
+        {family: "Magic (invented)", unit: category, shape: cell, kind: category,
+         categories: [none, sky_isles, crystal_wastes, ember_fields, rime_groves, storm_crowns, everbloom, glimmer_sea],
+         colors: ["#30303a", "#f2c14e", "#b39ddb", "#f3722c", "#bde0fe", "#4cc9f0", "#90be6d", "#48cae4"],
+         description: "Invented, the fantasy layer enchanted: the wonder the mana works here: sky isles at a wellspring on land, crystal wastes where magic runs wild, ember fields, rime groves, storm crowns on high land, everbloom, glimmer sea, or none."}
+
+  explanations:
+    Stormcalling:
+      called_water:
+        says: "By the invented rules of the layer enchanted, tempest mana calls {value} of water into the air here: {tempest} of tempest mana stands here, and each thaum of it calls the layer's water."
+        follows: [mana_tempest]
+        drivers:
+          tempest: {unit: "thaum/km²"}
+          where: {names: [land, sea]}
+        cases:
+          - when: {where: sea}
+            says: "By the invented rules of the layer enchanted, no water is called into the air here: the cell is sea, and tempest mana calls water only out of land."
+            follows: [ocean_mask]
+    Wonders:
+      wonder:
+        says: "By the invented rules of the layer enchanted, the wonder here is {value}:"
+        drivers:
+          rule:
+            names: [none, sky_isles, crystal_wastes, ember_fields, rime_groves, storm_crowns, everbloom, glimmer_sea]
+            says_by:
+              none: "too little mana of any kind gathers here for a wonder (ember {ember}, verdant {verdant}, tempest {tempest}, frozen {frozen}; wild magic {wildness})"
+              sky_isles: "a wellspring lies here on land, and the ground has risen into the air"
+              crystal_wastes: "wild magic runs at {wildness} here, and the ground has turned to crystal"
+              ember_fields: "{ember} of ember mana stands here, and fire burns that does not burn out"
+              rime_groves: "{frozen} of frozen mana stands here, and ice that does not melt holds groves of trees"
+              storm_crowns: "{tempest} of tempest mana stands here at {height} above the sea, and storms stand on the heights"
+              everbloom: "{verdant} of verdant mana stands here, and the plants bloom all year"
+              glimmer_sea: "{tempest} of tempest mana stands over the sea here, and the water shines at night"
+            follows_by:
+              sky_isles: [aura]
+              crystal_wastes: [wild_magic]
+              ember_fields: [mana_ember]
+              rime_groves: [frozen_mana]
+              storm_crowns: [mana_tempest, height_above_sea]
+              everbloom: [mana_verdant]
+              glimmer_sea: [mana_tempest, ocean_mask]
+          ember: {unit: "thaum/km²"}
+          verdant: {unit: "thaum/km²"}
+          tempest: {unit: "thaum/km²"}
+          frozen: {unit: "thaum/km²"}
+          wildness: {unit: ""}
+          height: {unit: m}

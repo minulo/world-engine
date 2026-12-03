@@ -157,12 +157,18 @@ const Atlas = (() => {
     };
   }
   // A name for each feature, and one for the world; the same seed gives the same names, and no two features share one.
-  function names(seed, feats) {
-    const word = language(seed), used = new Set(), out = new Map();
+  function names(seed, feats, realm = false) {
+    const word = language(realm ? `${seed}:realm` : seed), used = new Set(), out = new Map();
     const fresh = (key) => { const r = random(hashText(`${seed}:${key}`)); for (let k = 0; k < 20; k++) { const w = word(r); if (!used.has(w)) { used.add(w); return [w, r]; } } return [word(r) + "a", r]; };
     const [worldName] = fresh("world");
     for (const f of feats) {
       const [w, r] = fresh(f.key), pick = (list) => list[Math.floor(r() * list.length)];
+      if (realm) {                           // beyond the veil: the Realm's lands, the Void, spires and rivers of light
+        out.set(f.key, { continent: pick([w, `the ${w} Reach`]), island: pick([`${w} Isle`, `the Drift of ${w}`]), ocean: pick([`the ${w} Void`, `the Void of ${w}`]),
+          sea: pick([`${w} Abyss`, `the ${w} Deep`]), range: pick([`the ${w} Spires`, `the Spires of ${w}`]), river: pick([`the Light of ${w}`, `${w} Lightfall`]),
+          lake: `Pool of ${w}` }[f.kind]);
+        continue;
+      }
       out.set(f.key, {
         continent: w, island: pick([`${w} Island`, `Isle of ${w}`, `${w} Isle`]),
         ocean: pick([`${w} Ocean`, `the ${w} Ocean`]), sea: pick([`${w} Sea`, `Sea of ${w}`]),
@@ -186,13 +192,13 @@ const Atlas = (() => {
   };
   const HALO = "rgba(244, 238, 222, 0.88)";
   const placed = [];                        // the names lettered in the last drawing (for tools/viewer_check.py)
-  let prepared = null;                       // { key, feats, names }: for the world and map that are shown
+  const preparedFor = new Map();             // { key, feats, names } for each map of each world: the world's, and the Realm's
   const show = { names: true, magic: false };
   let magic = null;                          // the magic layer's marks, once asked for: { lines, nexus, springs }
 
   function prepare(state) {
-    const m = state.map, key = state.world.seed + ":" + state.world.meta.cells;
-    if (prepared && prepared.key === key) return prepared;
+    const m = state.map, realm = m.kind === "realm", key = `${state.world.seed}:${state.world.meta.cells}:${realm ? "realm" : "world"}`;
+    if (preparedFor.has(key)) return preparedFor.get(key);
     const n = state.world.meta.cells, mesh = state.mesh;
     const feats = features({ n, xyz: mesh.xyz, nbr: mesh.nbr, sea: m.sea, height: m.height, recv: m.recv, flow: m.flowYear, lake: m.lake });
     const sizes = {};
@@ -201,7 +207,8 @@ const Atlas = (() => {
       const s = sizes[f.kind], lo = Math.log(Math.min(...s)), hi = Math.log(Math.max(...s));
       f.weight = hi > lo ? (Math.log(f.size) - lo) / (hi - lo) : 1;
     }
-    prepared = { key, feats, names: names(state.world.seed, feats) };
+    const prepared = { key, feats, names: names(state.world.seed, feats, realm), realm };
+    preparedFor.set(key, prepared);
     return prepared;
   }
   function fontOf(st, size) { return `${st.italic ? "italic " : ""}${st.weight || 400} ${size}px ${SERIF}`; }
@@ -348,13 +355,107 @@ const Atlas = (() => {
   }
   async function loadMagic(state, getBuffer) {
     if (magic) return magic;
-    const f = state.world.fields, plane = async (name) => new Float32Array(await getBuffer("/api/field?name=" + name));
-    const [ley, aura, density] = await Promise.all([plane("ley_line"), plane("aura"), plane("mana_density")]);
-    magic = magicMarks(state.world.meta.cells, state.mesh.nbr, state.map ? state.map.recv : null, ley, f.ley_line.categories, aura, f.aura.categories, density);
+    const f = state.world.fields, plane = async (name) => f[name] ? new Float32Array(await getBuffer("/api/field?name=" + name)) : null;
+    const [ley, aura, density, wonder, veil] = await Promise.all([plane("ley_line"), plane("aura"), plane("mana_density"), plane("wonder"), plane("veil")]);
+    const recv = state.maps && state.maps.world ? state.maps.world.recv : null;
+    magic = magicMarks(state.world.meta.cells, state.mesh.nbr, recv, ley, f.ley_line.categories, aura, f.aura.categories, density);
+    magic.wonders = wonder ? wonderMarks(wonder, f.wonder.categories) : [];
+    magic.thin = veil ? thinPlaces(veil) : [];
     return magic;
   }
+  // The wonders of the layer enchanted, as [cell, its kind], the rarest kinds first; and the thin places of the veil
+  // (layer realm): the cells where it is at least nearly torn.
+  const WONDER_ORDER = ["sky_isles", "crystal_wastes", "storm_crowns", "ember_fields", "rime_groves", "everbloom", "glimmer_sea"];
+  function wonderMarks(wonder, names) {
+    const out = [];
+    for (let i = 0; i < wonder.length; i++) { const k = names[Math.round(wonder[i])]; if (k && k !== "none") out.push([i, k]); }
+    return out.sort((a, b) => WONDER_ORDER.indexOf(a[1]) - WONDER_ORDER.indexOf(b[1]) || a[0] - b[0]);
+  }
+  function thinPlaces(veil, least = 0.9) { const out = []; for (let i = 0; i < veil.length; i++) if (veil[i] >= least) out.push(i); return out; }
   const hasMagic = (world) => !!(world.fields.ley_line && world.fields.aura && world.fields.mana_density && world.fields.ley_line.categories && world.fields.aura.categories);
 
+  // One small picture of each wonder, centred at (x, y), about r points across (drawn by hand on the canvas).
+  function wonderGlyph(c, kind, x, y, r) {
+    c.save(); c.translate(x, y); c.lineJoin = "round"; c.lineCap = "round"; c.lineWidth = 1; c.strokeStyle = "#2b2333";
+    const path = (pts, fill) => { c.beginPath(); pts.forEach(([px, py], k) => k ? c.lineTo(px * r, py * r) : c.moveTo(px * r, py * r)); c.closePath(); if (fill) { c.fillStyle = fill; c.fill(); } c.stroke(); };
+    if (kind === "sky_isles") {              // an island afloat, its roots hanging, its shadow on the ground below
+      c.fillStyle = "rgba(43, 35, 51, 0.25)"; c.beginPath(); c.ellipse(0, r * 0.95, r * 0.6, r * 0.16, 0, 0, 7); c.fill();
+      path([[-0.8, -0.25], [0.8, -0.25], [0.25, 0.55], [0, 0.75], [-0.3, 0.5]], "#9c8466");
+      c.fillStyle = "#6fb36a"; c.beginPath(); c.ellipse(0, -0.3 * r, 0.85 * r, 0.22 * r, 0, 0, 7); c.fill(); c.stroke();
+    } else if (kind === "crystal_wastes") {
+      path([[-0.65, 0.6], [-0.5, -0.3], [-0.25, 0.6]], "#c7b8ee"); path([[-0.2, 0.6], [0.05, -0.8], [0.3, 0.6]], "#b39ddb"); path([[0.3, 0.6], [0.55, -0.1], [0.7, 0.6]], "#d6cbf5");
+    } else if (kind === "ember_fields") {
+      path([[0, -0.85], [0.45, -0.1], [0.4, 0.45], [0, 0.7], [-0.4, 0.45], [-0.45, -0.05], [-0.15, 0.1]], "#f3722c");
+      path([[0, -0.2], [0.2, 0.25], [0, 0.5], [-0.2, 0.25]], "#ffd166");
+    } else if (kind === "rime_groves") {
+      c.strokeStyle = "#2f6f9a"; c.lineWidth = 1.4;
+      for (let k = 0; k < 3; k++) { const a = k * Math.PI / 3; c.beginPath(); c.moveTo(-Math.cos(a) * r * 0.8, -Math.sin(a) * r * 0.8); c.lineTo(Math.cos(a) * r * 0.8, Math.sin(a) * r * 0.8); c.stroke(); }
+    } else if (kind === "storm_crowns") {
+      c.fillStyle = "#cfd8e3"; c.beginPath(); c.ellipse(0, -0.45 * r, 0.8 * r, 0.32 * r, 0, 0, 7); c.fill(); c.stroke();
+      path([[0.1, -0.2], [-0.25, 0.3], [0.05, 0.3], [-0.15, 0.85], [0.35, 0.15], [0.05, 0.15], [0.25, -0.2]], "#4cc9f0");
+    } else if (kind === "everbloom") {
+      for (let k = 0; k < 5; k++) { const a = k * 2 * Math.PI / 5 - Math.PI / 2; c.fillStyle = "#f4a6c8"; c.beginPath(); c.ellipse(Math.cos(a) * r * 0.42, Math.sin(a) * r * 0.42, r * 0.3, r * 0.2, a, 0, 7); c.fill(); c.stroke(); }
+      c.fillStyle = "#ffd166"; c.beginPath(); c.arc(0, 0, r * 0.2, 0, 7); c.fill(); c.stroke();
+    } else if (kind === "glimmer_sea") {
+      c.strokeStyle = "rgba(255, 255, 255, 0.95)"; c.lineWidth = 1.2;
+      for (const [dx, dy, s] of [[0, 0, 0.6], [0.55, 0.35, 0.3]]) { c.beginPath(); c.moveTo((dx - s) * r, dy * r); c.lineTo((dx + s) * r, dy * r); c.moveTo(dx * r, (dy - s) * r); c.lineTo(dx * r, (dy + s) * r); c.stroke(); }
+    }
+    c.restore();
+  }
+  function drawWonders(c, v) {
+    if (!magic || !magic.wonders.length) return;
+    Overlay.clipToMap(c, v);
+    const xyz = state.mesh.xyz, drawn = [], gap = 15, r = Math.max(5, Math.min(11, 0.35 * v.cell * v.ppr));
+    for (const [i, kind] of magic.wonders) {
+      const p = Overlay.project(v, at(xyz, i));
+      if (p[2] < 0.15 || p[0] < -20 || p[1] < -20 || p[0] > v.W + 20 || p[1] > v.H + 20) continue;
+      if (drawn.some((q) => (q[0] - p[0]) ** 2 + (q[1] - p[1]) ** 2 < gap * gap)) continue;
+      drawn.push(p); wonderGlyph(c, kind, p[0], p[1], kind === "glimmer_sea" ? r * 0.7 : r);
+    }
+  }
+  function drawThin(c, v) {                  // the thin places of the veil: a ring where the world and the Realm touch
+    if (!magic || !magic.thin.length) return;
+    Overlay.clipToMap(c, v);
+    const xyz = state.mesh.xyz, realm = state.map && state.map.kind === "realm";
+    c.lineWidth = 1.5; c.setLineDash([3, 2]);
+    for (const i of magic.thin) {
+      const p = Overlay.project(v, at(xyz, i)); if (p[2] < 0.15) continue;
+      c.strokeStyle = realm ? "rgba(250, 230, 170, 0.95)" : "rgba(123, 63, 179, 0.9)";
+      c.beginPath(); c.arc(p[0], p[1], 7, 0, 7); c.stroke();
+      c.fillStyle = realm ? "#fff2c4" : "#7b3fb3"; c.beginPath(); c.arc(p[0], p[1], 1.8, 0, 7); c.fill();
+    }
+    c.setLineDash([]);
+  }
+  // The legend's words for the names, and for the marks of magic shown (the page calls it with its legend).
+  function legend(el) {
+    const realm = state.map && state.map.kind === "realm", items = [];
+    if (show.magic && magic) {
+      if (!realm) {
+        items.push([[123, 63, 179], "ley line along a plate boundary (invented)"], [[63, 111, 184], "ley line along a great river (invented)"],
+                   [[201, 162, 39], "nexus, where they meet (invented)"], [[242, 193, 78], "wellspring, larger with more mana (invented)"]);
+        const kinds = new Set(magic.wonders.map((w) => w[1]));
+        const said = { sky_isles: "sky isles: the ground risen into the air at a wellspring", crystal_wastes: "crystal wastes, where magic runs wild",
+          ember_fields: "ember fields: fire that does not burn out", rime_groves: "rime groves: ice that does not melt", storm_crowns: "storm crowns on the heights",
+          everbloom: "everbloom: plants in flower all year", glimmer_sea: "glimmer sea: water that shines at night" };
+        const col = { sky_isles: [111, 179, 106], crystal_wastes: [179, 157, 219], ember_fields: [243, 114, 44], rime_groves: [47, 111, 154],
+          storm_crowns: [76, 201, 240], everbloom: [244, 166, 200], glimmer_sea: [72, 202, 228] };
+        for (const k of WONDER_ORDER) if (kinds.has(k)) items.push([col[k], `${said[k]} (a wonder, invented)`]);
+      }
+      if (magic.thin.length) items.push([realm ? [250, 230, 170] : [123, 63, 179], "a thin place, where the veil to the Realm is torn (invented)"]);
+    }
+    if (items.length) { const ul = document.createElement("ul"); for (const [rgb, text] of items) ul.append(swatchOf(rgb, text)); el.append(ul); }
+    if (show.names) {
+      const p = document.createElement("p"); p.className = "muted small";
+      p.textContent = realm ? "The names of the Realm are invented by the viewer from the world's seed, in a tongue of their own. What they name is the Realm's: its lands, the open Void, its spires above 1,500 m, its greatest rivers of light."
+        : "The names are invented by the viewer from the world's seed: the world holds none. What they name is the world's own: its lands, " +
+          "its open seas (eight cells or more from any land), its highlands above 1,500 m, its largest rivers and its lakes.";
+      el.append(p);
+    }
+  }
+  function swatchOf(rgb, text) {
+    const li = document.createElement("li"), sw = document.createElement("span");
+    sw.className = "sw"; sw.style.background = `rgb(${rgb.join(",")})`; li.append(sw, text); return li;
+  }
   function drawCompass(c, v) {
     const x = 46, y = v.H - 72, r = 26;
     let north = -Math.PI / 2;                                        // straight up on the flat map
@@ -378,9 +479,11 @@ const Atlas = (() => {
   }
   function drawCartouche(c, v) {
     const st = state, P = prepare(st), m = st.world.meta;
-    const title = P.names.world.toUpperCase(), line2 = `seed ${st.world.seed} · ${m.cells.toLocaleString()} cells`, line3 = "names and ornaments invented by the viewer";
+    const title = P.names.world.toUpperCase(), line3 = "names and ornaments invented by the viewer";
+    const line2 = P.realm ? `the Realm beyond the veil (invented) · seed ${st.world.seed}` : `seed ${st.world.seed} · ${m.cells.toLocaleString()} cells`;
     c.save(); c.font = `600 15px ${SERIF}`;
-    const w = Math.max(c.measureText(title).width + title.length * 3, 120, (c.font = `italic 11px ${SERIF}`, c.measureText(line3).width)) + 28;
+    const w = Math.max(c.measureText(title).width + title.length * 3, 120, (c.font = `italic 11px ${SERIF}`, c.measureText(line3).width),
+                       (c.font = `11px ${SERIF}`, c.measureText(line2).width)) + 28;
     const x = 12, y = 12, h = 60;
     c.fillStyle = "rgba(244, 238, 222, 0.92)"; c.fillRect(x, y, w, h);
     c.strokeStyle = "#2b2333"; c.lineWidth = 1.4; c.strokeRect(x + 0.5, y + 0.5, w, h); c.lineWidth = 0.6; c.strokeRect(x + 4, y + 4, w - 7, h - 7);
@@ -396,7 +499,10 @@ const Atlas = (() => {
   }
   function install(getBuffer) {
     const mapOnly = (v) => v.look === "map" && state.map && state.mesh;
-    Overlay.add({ name: "magic", on: (v) => mapOnly(v) && show.magic && !!magic, draw: drawMagic });
+    const world = () => !(state.map && state.map.kind === "realm");
+    Overlay.add({ name: "magic", on: (v) => mapOnly(v) && show.magic && !!magic && world(), draw: drawMagic });
+    Overlay.add({ name: "wonders", on: (v) => mapOnly(v) && show.magic && !!magic && world(), draw: drawWonders });
+    Overlay.add({ name: "thin places", on: (v) => mapOnly(v) && show.magic && !!magic, draw: drawThin });
     Overlay.add({ name: "names", on: (v) => mapOnly(v) && show.names, draw: drawNames });
     Overlay.add({ name: "compass", on: mapOnly, draw: drawCompass });
     Overlay.add({ name: "cartouche", on: (v) => mapOnly(v) && show.names, draw: drawCartouche });
@@ -406,6 +512,6 @@ const Atlas = (() => {
     show.magic = on;
     if (on && !magic) await loadMagic(state, Atlas.getBuffer);
   }
-  return { RULES, components, steps, shape, innermost, features, rivers, language, names, magicMarks, hasMagic,
+  return { RULES, components, steps, shape, innermost, features, rivers, language, names, magicMarks, wonderMarks, thinPlaces, hasMagic, legend,
            prepare, install, setMagic, show, placed, get magic() { return magic; } };
 })();
