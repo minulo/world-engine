@@ -21,6 +21,8 @@ on:
       - "src/worldengine/server.py"
       - "viewer/**"
       - "panel/**"
+      - "Install World Engine.command"
+      - "tests/test_mac_install.py"
       - "data/fantasy/**"
       - "tools/compare_worlds.py"
       - "tests/test_panel.py"
@@ -212,6 +214,21 @@ jobs:
           if xattr -p com.apple.quarantine "$app" 2>/dev/null; then echo "the app is quarantined"; exit 1; fi
           echo "no quarantine attribute on the app"
           spctl --assess --type execute -vv "$app" || echo "(spctl: an unsigned app is not assessed as accepted; Gatekeeper asks only for quarantined apps)"
+      - name: The installer (Install World Engine.command --yes --no-dock --no-open, into a folder of the runner); its app
+        if: ${{ !cancelled() && runner.os == 'macOS' }}
+        run: |
+          "./Install World Engine.command" --yes --no-dock --no-open --dest "$RUNNER_TEMP/apps2" --python "$(command -v python)" | tee installer.log
+          app="$RUNNER_TEMP/apps2/World Engine.app"
+          grep -q "^Made $app" installer.log && grep -q "^Done." installer.log
+          plutil -lint "$app/Contents/Info.plist" && test -x "$app/Contents/MacOS/world-engine"
+      - name: The installer's Dock step (defaults write com.apple.dock), and not twice
+        if: ${{ !cancelled() && runner.os == 'macOS' }}
+        continue-on-error: true                  # the runner's Dock is no person's Dock: what it shows is not checked here
+        run: |
+          "./Install World Engine.command" --yes --no-open --dest "$RUNNER_TEMP/apps2" --python "$(command -v python)" | tee dock1.log
+          defaults read com.apple.dock persistent-apps | grep -F "World%20Engine.app"
+          "./Install World Engine.command" --yes --no-open --dest "$RUNNER_TEMP/apps2" --python "$(command -v python)" | tee dock2.log
+          grep -q "in the Dock already" dock2.log
       - name: Panel, the app opened as the Finder opens it (open -W ... --args --self-test)
         if: ${{ !cancelled() && runner.os == 'macOS' }}
         continue-on-error: true
@@ -299,6 +316,11 @@ jobs:
           set +e; scripts/run.sh --check > launcher.log 2>&1; code=$?; set -e
           cat launcher.log
           test "$code" -eq 3 && grep -q "This is an Intel Mac" launcher.log
+      - name: The installer says so too, and stops when told no
+        run: |
+          set +e; printf 'n\n' | "./Install World Engine.command" --no-open --dest "$RUNNER_TEMP/apps" > installer.log 2>&1; code=$?; set -e
+          cat installer.log
+          test "$code" -eq 1 && grep -q "Intel processor" installer.log && test ! -e "$RUNNER_TEMP/apps/World Engine.app"
 
   docker:
     name: Docker (ubuntu-latest)
