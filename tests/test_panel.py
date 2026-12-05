@@ -612,16 +612,19 @@ def test_the_settings_are_kept_and_checked(tmp_path, run_dir):
 
 
 def test_the_magic_box_names_its_own_world_and_passes_the_layer_to_the_launcher(tmp_path, run_dir, monkeypatch):
-    """The box "Magic (invented physics)": the default world gives way to worlds/first-magic.zarr and back, a world of
-    one's own choosing stays, the choice is kept, and the launcher builds with --fantasy magic (-Fantasy magic)."""
+    """The box "Magic": the default world gives way to worlds/first-enchanted.zarr (the whole magic system) and back,
+    the magic world of the box before it, worlds/first-magic.zarr, gives way to it too, a world of one's own choosing
+    stays, the choice is kept, and the launcher builds with the layer it is given (--fantasy, -Fantasy)."""
     c = control.Controller(tmp_path)
     assert not c.magic and c.world == control.DEFAULT_WORLD
     c.set_settings(magic=True)
-    assert c.magic and c.world == control.MAGIC_WORLD == "worlds/first-magic.zarr"
+    assert c.magic and c.world == control.MAGIC_WORLD == "worlds/first-enchanted.zarr" and control.MAGIC == "enchanted"
     again = control.Controller(tmp_path)
     assert again.magic and again.world == control.MAGIC_WORLD
     again.set_settings(magic=False)
     assert not again.magic and again.world == control.DEFAULT_WORLD
+    assert control.world_for_magic("worlds/first-magic.zarr", True) == control.MAGIC_WORLD
+    assert control.world_for_magic("worlds/first-magic.zarr", False) == control.DEFAULT_WORLD
     again.set_settings(world="worlds/mine.zarr", magic=True)
     assert again.magic and again.world == "worlds/mine.zarr"
     posix = control.launcher_command(8765, tmp_path / "w.zarr", tmp_path, windows=False, fantasy="magic")
@@ -642,7 +645,7 @@ def test_the_magic_box_names_its_own_world_and_passes_the_layer_to_the_launcher(
     c.set_settings(port=free_port())
     c.start()
     c.wait_running(30)
-    assert asked == [(tmp_path / "worlds" / "mine.zarr", "magic")]
+    assert asked == [(tmp_path / "worlds" / "mine.zarr", "enchanted")]
 
 
 def test_the_worlds_of_the_dropdown(tmp_path):

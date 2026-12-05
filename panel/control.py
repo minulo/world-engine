@@ -29,9 +29,11 @@ from pathlib import Path
 REPO = Path(__file__).resolve().parents[1]
 DEFAULT_PORT = 8765
 DEFAULT_WORLD = "worlds/first.zarr"
-MAGIC = "magic"                            # the fantasy layer the box "Magic (invented physics)" lays over (data/fantasy/)
-MAGIC_WORLD = "worlds/first-magic.zarr"    # the default world with it, as scripts/run.sh --fantasy magic names it
-ENGINE_WORLDS = (DEFAULT_WORLD, MAGIC_WORLD)   # the worlds the launcher builds by itself: an upgrade deletes them
+MAGIC = "enchanted"                        # the fantasy layer the box "Magic" lays over (data/fantasy/): the whole magic system,
+                                           #  which lays magic, magic-warming and realm before it
+MAGIC_WORLD = "worlds/first-enchanted.zarr"   # the default world with it, as scripts/run.sh --fantasy enchanted names it
+OLD_MAGIC_WORLD = "worlds/first-magic.zarr"   # the default world of the box before it laid the whole system (layer magic alone)
+ENGINE_WORLDS = (DEFAULT_WORLD, MAGIC_WORLD, OLD_MAGIC_WORLD)   # the worlds the launcher builds by itself: an upgrade deletes them
 APP_NAME = "World Engine"
 ON_WINDOWS = sys.platform == "win32"
 ON_MAC = sys.platform == "darwin"
@@ -339,9 +341,9 @@ def launcher_command(port, world, repo=REPO, windows=ON_WINDOWS, fantasy=None) -
 def world_for_magic(world, magic) -> str:
     """The world the panel names when the box "Magic (invented physics)" is ticked or cleared: the default world moves
     to the default magic world and back; a world of the person's own choosing stays as it is."""
-    if magic and world == DEFAULT_WORLD:
+    if magic and world in (DEFAULT_WORLD, OLD_MAGIC_WORLD):
         return MAGIC_WORLD
-    if not magic and world == MAGIC_WORLD:
+    if not magic and world in (MAGIC_WORLD, OLD_MAGIC_WORLD):
         return DEFAULT_WORLD
     return world
 

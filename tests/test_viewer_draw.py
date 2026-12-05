@@ -91,7 +91,7 @@ def test_the_drawings_colours_and_signs_by_biome():
     taiga, desert, other, ice = got["c"]
     assert taiga[3] == 2 and desert[3] == 5 and other[3] == 0 and ice[3] == 0                  # a conifer, sand, no sign, none on ice
     assert other[:3] == [round(0.62 * 255 + 0.38 * 236), round(0.38 * 228), round(0.38 * 209)]  # the engine's red, paled toward the paper
-    assert taiga[:3] != [0, 0, 0] and got["p"] == [3, 7, 0] and got["names"] == 7
+    assert taiga[:3] != [0, 0, 0] and got["p"] == [3, 7, 0] and got["names"] == 12   # (six kinds of country, peaks, and the Realm's four)
 
 
 @needs_node

@@ -212,7 +212,7 @@ class Panel:
         self.world_box.bind("<<ComboboxSelected>>", lambda e: self.apply_settings())
         self.world_box.bind("<Button-1>", lambda e: self.world_box.configure(values=self._worlds()), add="+")
         self.magic_var = tk.BooleanVar(value=self.c.magic)        # the invented layer magic, for a world that is built
-        self.magic_box = ttk.Checkbutton(settings, text="Magic (invented physics)", variable=self.magic_var, command=self.on_magic)
+        self.magic_box = ttk.Checkbutton(settings, text="Magic: mana, its effects on the world, the Realm (invented)", variable=self.magic_var, command=self.on_magic)
         self.magic_box.grid(row=1, column=2, columnspan=2, sticky="w", pady=(4, 0))
 
         bar = ttk.Frame(outer)
@@ -382,8 +382,8 @@ class Panel:
         return True
 
     def on_magic(self):
-        """The box "Magic (invented physics)": a world built from now on gets the invented layer magic, and the default
-        world gives way to worlds/first-magic.zarr (and back)."""
+        """The box "Magic": a world built from now on gets the invented magic system (the layer enchanted, with the layers
+        it needs), and the default world gives way to worlds/first-enchanted.zarr (and back)."""
         if not button_states(self.status, self.action)["settings"]:
             self.magic_var.set(self.c.magic)
             return

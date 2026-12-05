@@ -1,0 +1,133 @@
+# The fantasy layer "realm": the Realm, a second land beyond the veil, made of the world's mana. It needs the layer
+# magic, which the engine lays first.
+#
+# Off unless asked for: `python -m worldengine build --fantasy realm` (or the layer enchanted, which needs this one, as
+# the control panel's box "Magic" lays it). The Realm changes nothing of the world: it is a reading of the mana, worked
+# out once after the climate has settled, and the viewer can show it in place of the world.
+#
+# [INVENTED] marks a rule of the fantasy layer: made up, not a claim about any real world. Every constant below is one.
+about: "The Realm: a second land beyond the veil, on the same sphere as the world, rising where the world's mana gathers and opening into the Void where there is too little; rivers of light run down it, spires stand at the wellsprings, and its lands follow the aspect of the mana. The veil between it and the world is thin where magic runs wild and along the ley lines. Needs the layer magic. Invented: a rule of this layer is no claim about any real world."
+needs: [magic]
+adds:
+  models:
+    slots:
+      Realm:
+        implementation: worldengine.processes.realm_veil:RealmBeyondVeil
+        standing: Invented
+        model: "Invented: the Realm rises where the world's mana gathers, by a height for each e-folding of mana above the least the Realm needs, and opens into the Void below it; spires stand at the wellsprings; light runs downhill over it as water runs over the world, each cell shedding the mana its world cell makes; its lands follow the aspect of the mana; and the veil between it and the world is thin where magic runs wild and along the ley lines, torn at the wellsprings."
+        ignores: "Everything real: the layer is invented. Within its own rules: any way the Realm acts back on the world or the mana, and the seasons."
+        wrong_where: "Everywhere, as a claim about any real world: it is not one. Within its own rules the Realm is as coarse as the mesh: its coasts and rivers of light follow the world's cells."
+        writes: [realm_height, realm_void, realm_biome, realm_receiver, realm_light, veil]
+        constants:
+          void_below_thaum_km2: 30.0             # the Realm stands where the mana is at least this; below, the Void [INVENTED; on the
+                                                 #  default preview world about 37 % of the sphere is then Realm, a third of it over the
+                                                 #  world's sea: docs/BUILD_NOTES.md, section 35]
+          height_m_per_e_folding: 900.0          # the Realm climbs this far for each e-folding of mana above that [INVENTED]
+          floor_thaum_km2: 0.5                   # less mana than this counts as this much, so that the Void has a floor [INVENTED]
+          spire_m: 1500.0                        # a spire at a wellspring rises this much higher [INVENTED]
+          veil:
+            line_thinness:                       # how thin the veil is on each class of ley line, 0 whole to 1 torn [INVENTED, all]
+              plate_line: 0.4
+              river_line: 0.4
+              nexus: 0.9
+            at_wellspring: 1.0                   # torn at a wellspring [INVENTED]
+  fields:
+    fields:
+      realm_height:
+        {family: "The Realm (invented)", unit: m, shape: cell, kind: number, range: [-1.0e+5, 1.0e+5],
+         display: {map: aether},
+         description: "Invented, the fantasy layer realm: how high the Realm stands here above its shore, the edge of the Void; below 0 the Realm opens into the Void."}
+      realm_void:
+        {family: "The Realm (invented)", unit: true or false, shape: cell, kind: boolean,
+         description: "Invented, the fantasy layer realm: true where the Realm opens into the Void, where the world holds too little mana for it."}
+      realm_biome:
+        {family: "The Realm (invented)", unit: category, shape: cell, kind: category,
+         categories: [void, ash_plain, crystal_steppe, cinder_waste, standing_stones, everwood, storm_reach, spire],
+         colors: ["#1c1838", "#8c8798", "#9fb7e8", "#d9774b", "#b9a46a", "#5fbf8f", "#78c6e8", "#f2c14e"],
+         description: "Invented, the fantasy layer realm: the land of the Realm here: the Void, a spire at a wellspring, or the land of the aspect that leads the mana (deep: crystal steppe, ember: cinder waste, elder: standing stones, verdant: everwood, tempest: storm reach); ash plain where the mana has none."}
+      realm_receiver:
+        {family: "The Realm (invented)", unit: index, shape: cell, kind: index,
+         description: "Invented, the fantasy layer realm: the neighbouring cell the light runs to over the Realm; -1 in the Void and at the bottom of a hollow, a still pool of light."}
+      realm_light:
+        {family: "The Realm (invented)", unit: "thaum/yr", shape: cell, kind: number, range: [0, 1.0e+14],
+         display: {map: aether, scale: log},
+         description: "Invented, the fantasy layer realm: the light running through this cell of the Realm, in thaums a year: the mana its own world cell makes, and all that runs into it from higher ground. The rivers of light."}
+      veil:
+        {family: "The Realm (invented)", unit: "0 to 1", shape: cell, kind: number, range: [0, 1],
+         display: {map: wild},
+         description: "Invented, the fantasy layer realm: how thin the veil between the world and the Realm is here, from 0 (whole) to 1 (torn): thin where magic runs wild and along the ley lines, thinnest at a nexus, torn at a wellspring."}
+
+  explanations:
+    Realm:
+      realm_height:
+        says: "By the invented rules of the layer realm, the Realm stands {value} above its shore here: the world's mana here, {density}, against the least the Realm needs, and each e-folding of mana above that raises it the layer's height."
+        follows: [mana_density]
+        drivers:
+          density: {unit: "thaum/km²"}
+          spire: {unit: m, aside: true}
+          at: {names: [plain, spire]}
+        cases:
+          - when: {at: spire}
+            says: "By the invented rules of the layer realm, the Realm stands {value} above its shore here: the world's mana here, {density}, against the least the Realm needs, raises it the layer's height for each e-folding above that, and a spire rises {spire} higher over the wellspring here."
+            follows: [mana_density, aura]
+      realm_void:
+        says: "By the invented rules of the layer realm, the Void opens here: {value}. The world's mana here, {density}, is set against the least the Realm needs to stand."
+        follows: [mana_density]
+        drivers:
+          density: {unit: "thaum/km²"}
+      realm_biome:
+        says: "By the invented rules of the layer realm, the land of the Realm here is {value}:"
+        follows: [mana_density]
+        drivers:
+          rule:
+            names: [void, ash_plain, crystal_steppe, cinder_waste, standing_stones, everwood, storm_reach, spire]
+            says_by:
+              void: "the world's mana here, {density}, is too little for the Realm to stand, and it opens into the Void"
+              ash_plain: "the mana here, {density}, has no aspect, and the Realm is ash"
+              crystal_steppe: "deep mana leads here, which plates make, and the Realm is crystal"
+              cinder_waste: "ember mana leads here, which volcanic fire makes, and the Realm is cinder"
+              standing_stones: "elder mana leads here, which old ground seeps, and the Realm is a field of standing stones"
+              everwood: "verdant mana leads here, which living land breathes out, and the Realm is forest that never ends"
+              storm_reach: "tempest mana leads here, which storms spark, and the Realm is a reach of standing storms"
+              spire: "a wellspring of the world lies here, and a spire of the Realm rises over it"
+            follows_by:
+              crystal_steppe: [mana_aspect]
+              cinder_waste: [mana_aspect]
+              standing_stones: [mana_aspect]
+              everwood: [mana_aspect]
+              storm_reach: [mana_aspect]
+              spire: [aura]
+          density: {unit: "thaum/km²"}
+      realm_receiver:
+        says: "By the invented rules of the layer realm, light here runs to cell {value} (-1: to no cell)."
+        follows: [realm_height]
+        drivers:
+          rule:
+            names: ["That is its lowest neighbour in the Realm", "The cell is Void, where light runs into nothing", "No neighbour stands lower: light gathers here in a still pool"]
+            says: "{v}"
+      realm_light:
+        says: "By the invented rules of the layer realm, {value} of light runs through here: its own world cell makes {own} of mana a year, and the rest runs into it from higher ground in the Realm."
+        follows: [realm_receiver, mana_source]
+        drivers:
+          own: {unit: "thaum/yr"}
+          where: {names: [realm, void]}
+        cases:
+          - when: {where: void}
+            says: "By the invented rules of the layer realm, no light runs here: the cell is Void, where light runs into nothing."
+            follows: [realm_void]
+      veil:
+        says: "By the invented rules of the layer realm, the veil here is {value} thin on a scale from 0 (whole) to 1 (torn):"
+        unit: ""
+        drivers:
+          rule:
+            names: [whole, wild, ley_line, wellspring]
+            says_by:
+              whole: "no wild magic runs here and no ley line passes, and the veil is whole"
+              wild: "wild magic runs at {wildness} here, and the veil thins with it"
+              ley_line: "a ley line passes here, and the veil is thin along it"
+              wellspring: "a wellspring lies here, and the veil is torn"
+            follows_by:
+              wild: [wild_magic]
+              ley_line: [ley_line]
+              wellspring: [aura]
+          wildness: {unit: ""}

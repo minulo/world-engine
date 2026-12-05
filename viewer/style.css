@@ -47,7 +47,8 @@ label.check { font-weight: 400; display: block; margin: 8px 0 0; font-size: 14px
 label.check input { margin: 0 6px 0 0; vertical-align: -2px; }
 body[data-look=map] #smoothrow, body[data-look=map] #fielddesc, body[data-look=map] #partrow, body[data-look=map] #historyrow,
 body[data-look=map] #dayrow, body[data-look=map] #modelbox { display: none; }
-body:not([data-look=map]) #namesrow, body:not([data-look=map]) #magicrow,
+body:not([data-look=map]) #namesrow, body:not([data-look=map]) #magicrow, body:not([data-look=map]) #realmrow,
+body[data-realm="1"] #seasonrow, body[data-realm="1"] #finerrow, body[data-realm="1"] #detailnote,
 body:not([data-look=map]) #mapnote, body:not([data-look=map]) #seasonrow, body:not([data-look=map]) #finerrow,
 body:not([data-look=map]) #detailnote { display: none; }
 #detailnote { margin: 4px 0 0; }

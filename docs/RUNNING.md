@@ -33,10 +33,17 @@ Python does not: add it with `brew install python-tk@3.13`.
 | System | The first time, in the `world-engine` folder | From then on |
 |---|---|---|
 | Windows | `.\scripts\panel.cmd` in PowerShell, or double-click `panel.cmd` in the `scripts` folder. Then press **Install shortcut** (or run `.\scripts\panel.cmd -InstallShortcut`) | "World Engine" on the Desktop or in the Start menu |
-| macOS | `scripts/panel.command` in Terminal, or double-click it in the Finder (it opens a Terminal window, which you may close). Then press **Install app** (or run `scripts/panel.command --install-app`) | "World Engine" in the Applications folder of your home folder (`~/Applications`), or from Spotlight |
+| macOS | Double-click `Install World Engine.command` in the Finder. It opens a Terminal window, finds a Python with tkinter (and offers to install one with Homebrew, or opens python.org's page), makes the app, asks whether to put it in the Dock, and opens it. Or: `scripts/panel.command` in Terminal, then press **Install app** (or run `scripts/panel.command --install-app`) | "World Engine" in the Dock, in the Applications folder of your home folder (`~/Applications`), or from Spotlight |
 
 The shortcut and the app open the panel of the folder they were made from. If you move the folder, open the panel from
-the folder's new place and install them again.
+the folder's new place and install them again (on a Mac: double-click `Install World Engine.command` again; it makes
+the app afresh and leaves the Dock as it is if World Engine is there already).
+
+`Install World Engine.command` changes nothing else. In Terminal it takes `--yes` (answer yes to each question),
+`--no-dock`, `--no-open`, `--dest FOLDER` and `--python EXE`; `--help` lists them. It is tested with stand-ins for
+macOS's commands (`tests/test_mac_install.py`), and the workflow runs it on a Mac runner. That runner's Dock is no
+person's: that World Engine appears in your Dock after the installer's `defaults write com.apple.dock` and a restart
+of the Dock was not seen by anyone [UNVERIFIED]. If it does not appear, drag the app from `~/Applications` to the Dock.
 
 ### The light
 
@@ -71,7 +78,7 @@ what it does at the foot of the window.
 | **Delete…** | Asks first, with the list of what it removes: `.venv`, `worlds/`, `.worldengine/` (the panel's settings and logs) and the shortcuts or the app it installed. It does not remove the `world-engine` folder itself, Python or Git. After the panel has closed, delete the folder as section 5 says. |
 | **Details**, **Copy log**, **Open log** | Show the launcher's output, copy it (to send to someone who helps), or open its file. |
 | Settings: **Port**, **World** | The port (8765 unless you change it) and the world to serve: one of the worlds in `worlds/`, or a new name, which Start builds. The panel keeps them in `.worldengine/panel.json`. They can be changed while the engine is stopped. |
-| Settings: **Magic (invented physics)** | A world that Start builds gets the invented fantasy layer magic (mana: made-up rules, not claims about any real world). Ticking it moves the default world to `worlds/first-magic.zarr`, clearing it moves it back; a world that exists is served as it is. |
+| Settings: **Magic** | The switch for the whole invented magic system (the fantasy layer `enchanted`, which lays `magic`, `magic-warming` and `realm` before it): a world that Start builds then has mana, and the mana changes it: its heat warms the climate, tempest mana calls water into the air over land, which falls as rain, and where mana gathers it works wonders (sky isles, crystal wastes, ember fields, rime groves, storm crowns, everbloom, glimmer sea). It also has the Realm, a second land beyond the veil made of the world's mana, which the viewer shows with the switch **World / The Realm**. Ticking the box moves the default world to `worlds/first-enchanted.zarr`; clearing it moves it back to the plain world, which stays as it was. A magic world takes about two and a half minutes to build on the preview mesh (the plain one about one and a half). All of it is invented and claims nothing about any real world. |
 | Settings: **Version**, **Check for new** | The version of the engine to run: one of the branches of the repository this copy was cloned from, the newest first, each with the date of its newest commit. The line below says which version this copy is on, at which commit, and whether a newer commit is there. Choosing one changes nothing by itself: **Upgrade…** then switches to it. The panel asks the repository for its versions once when it opens (`git fetch`, which changes no file of the engine); **Check for new** asks again. Without a network the list is the one the copy had. |
 
 ### Choosing a version
@@ -138,7 +145,10 @@ Two things about the macOS app were not checked by hand:
   Oakley, "Quarantine and the quarantine flag", eclecticlight.co, 2020; both seen through a search, not read in full].
   The panel writes the app's files itself and downloads nothing, so the app should carry no such attribute and open
   without a prompt, although it is not signed [INFERRED; the workflow checks that the attribute is absent]. If macOS
-  does ask, right-click the app, choose Open, and confirm once.
+  does ask, right-click the app, choose Open, and confirm once. The same holds for `Install World Engine.command`
+  itself: a git clone sets no quarantine attribute, so the Finder opens it without asking; a copy downloaded as a ZIP
+  file carries one. Then, on macOS 15 and later, open System Settings, Privacy & Security, and press Open Anyway; on
+  earlier versions right-click the file and choose Open [UNVERIFIED: from Apple's notes on macOS 15, not tried here].
 - The app runs the panel with the Python that installed it, so the Dock and the menu bar may show "Python" rather than
   "World Engine" [UNVERIFIED].
 
@@ -311,8 +321,9 @@ Remove-Item -Recurse -Force .venv           # Windows
 ## 5. Delete
 
 Everything the app made lives inside the `world-engine` folder (the environment `.venv`, about 450 MB, and the worlds
-in `worlds/`, about 37 MB each), so deleting the folder removes it all. Close the app first, then from the folder
-that holds `world-engine`:
+in `worlds/`, about 37 MB each), so deleting the folder removes it all, except the shortcuts or the app, which live
+outside it: the panel's **Delete…** removes those too. A World Engine left in the Dock then shows a question mark:
+drag it out of the Dock. Close the app first, then from the folder that holds `world-engine`:
 
 ```
 rm -rf world-engine                                 # macOS, Ubuntu
