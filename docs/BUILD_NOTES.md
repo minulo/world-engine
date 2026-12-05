@@ -4371,8 +4371,13 @@ Finder, so that no Terminal command is needed.
 - Checked: `tests/test_mac_install.py` (7 tests) runs it under `sh` with stand-ins for `uname`, `sysctl`,
   `defaults`, `killall`, `open`, `xcode-select` and `brew` that record their calls: the app and its parts, the Dock
   once and not twice, every "no" honoured, the Intel warning, no Python (python.org; Homebrew), no Git, and not a
-  Mac. The workflow runs it on a Mac runner into a folder of the runner, tries its Dock step there (allowed to fail:
-  the runner's Dock is no person's), and on the Intel runner checks that it warns and stops when told no.
+  Mac. The test leaves out of its PATH the folders that hold the system's own Homebrew: on the first run in the
+  workflow the Mac runner's Homebrew answered for "no Homebrew" and really installed Python 3.13 there, and the test
+  failed. The workflow runs it on a Mac runner into a folder of the runner, tries its Dock step there (allowed to fail:
+  the runner's Dock is no person's), and on the Intel runner checks that it warns and stops when told no. On the first
+  run [MEASURED on 2026-12-05, macos-latest, arm64, Python 3.13.17]: the app was made; `defaults read com.apple.dock
+  persistent-apps` then held `"_CFURLString" = "file:///Users/runner/work/_temp/apps2/World%20Engine.app/"`; the
+  second run said it was in the Dock already; on macos-15-intel it warned and stopped.
 - Not checked: that the Dock shows the entry on a person's Mac, and what Gatekeeper does with the file downloaded in a
   ZIP file [UNVERIFIED, both; docs/RUNNING.md, "The control panel"].
 

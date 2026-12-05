@@ -50,7 +50,10 @@ def mac(tmp_path):
     def run(*args, answers="", brew=False, python=sys.executable, **env):
         if brew:
             stub("brew", "true")
-        e = {**os.environ, "PATH": f"{bin_}{os.pathsep}{os.environ['PATH']}", "HOME": str(tmp_path / "home"),
+        # without the folders that hold the Homebrew of the system the tests run on (the Mac runners have one), so
+        # that "no Homebrew" is no Homebrew and no test installs anything
+        path = [str(bin_)] + [d for d in os.environ["PATH"].split(os.pathsep) if d and not (Path(d) / "brew").exists()]
+        e = {**os.environ, "PATH": os.pathsep.join(path), "HOME": str(tmp_path / "home"),
              "PYTHONPATH": str(tk), **{k: str(v) for k, v in env.items()}}
         r = subprocess.run(["sh", str(repo / INSTALLER), "--python", str(python), *args], input=answers, capture_output=True,
                            text=True, env=e, timeout=120)
