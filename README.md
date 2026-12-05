@@ -2,7 +2,9 @@
 
 **To install, open, close, upgrade or delete it on macOS, Windows or Ubuntu, step by step: [docs/RUNNING.md](docs/RUNNING.md).**
 On Windows and macOS a window, the control panel, does it with buttons and shows whether the engine is running
-(docs/RUNNING.md, "The control panel").
+(docs/RUNNING.md, "The control panel"). On a Mac, double-click `Install World Engine.command` in the `world-engine`
+folder once: it makes the app World Engine, with its icon, in `~/Applications`, puts it in the Dock if you agree and
+opens it; from then on it opens like any app.
 
 A generator for a planet's geography, natural systems and climate, in which every feature follows
 from a stated physical cause. The design is in the design document "World engine design: physical
@@ -355,6 +357,7 @@ refuses an option it does not know.
     trials/               the two trials of build step 1 and their results
     tools/                development tools
     scripts/              the launchers (run.sh; run.ps1 and run.cmd for Windows) and what the container runs
+    Install World Engine.command   on a Mac, double-click: makes the app World Engine, in the Dock if you agree
     Dockerfile, compose.yaml   the engine in a container
     .github/workflows/    local-run.yml: the launchers, the tests and the server on Linux, macOS and Windows, and Docker
     docs/BUILD_NOTES.md   the state of the build

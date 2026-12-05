@@ -6,6 +6,7 @@
 #   scripts/panel.command                   open the panel
 #   scripts/panel.command --install-app     make ~/Applications/World Engine.app; open the panel from there from now on
 #   scripts/panel.command --self-test       open the panel, show every state, close (for CI)
+#   scripts/panel.command --print-python    print the Python the panel would use, and stop
 #
 # The panel needs a Python with tkinter: Python 3.13 from python.org has it; Homebrew's needs brew install python-tk@3.13.
 set -eu
@@ -50,6 +51,10 @@ EOF
     exit 3
 fi
 
+if [ "${1:-}" = --print-python ]; then     # for the installer (Install World Engine.command): the Python found, and no more
+    printf '%s\n' "$PYTHON"
+    exit 0
+fi
 if [ $# -gt 0 ]; then
     exec "$PYTHON" "$PANEL" "$@"
 fi

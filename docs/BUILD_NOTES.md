@@ -4354,3 +4354,25 @@ Every rule is invented [INVENTED] and every answer and description says so; the 
    is wetter than its rain and evaporation alone would make it.
 5. The workflow does not build the magic world on each system: only the layer magic is checked there.
 
+## 36. A Mac installer to double-click (2026-12-05)
+
+The owner asked how to have an app icon to click on a Mac, and chose an installer: a file to double-click in the
+Finder, so that no Terminal command is needed.
+
+- `Install World Engine.command` (the folder's top level; the Finder runs a `.command` file in Terminal). It finds a
+  Python with tkinter through the panel's own launcher (`scripts/panel.command --print-python`, new: the Python found,
+  and no more); with none, it offers Homebrew's `brew install python@3.13 python-tk@3.13` where Homebrew is installed
+  and otherwise opens python.org's page. It warns on an Intel Mac (the engine's packages have no build there) and
+  where Git is missing (Apple's command line tools), since the panel's Upgrade and list of versions need it. It
+  makes the app with the panel's own code (`world_engine_panel.py --install-app`), so the panel's Delete removes it
+  too; then it asks before adding World Engine to the Dock (`defaults write com.apple.dock persistent-apps
+  -array-add`, as a `file://` address of type 15, the form in which the Dock stores its own entries, then a restart
+  of the Dock), and not again when it is there; then it opens the app. It changes nothing else.
+- Checked: `tests/test_mac_install.py` (7 tests) runs it under `sh` with stand-ins for `uname`, `sysctl`,
+  `defaults`, `killall`, `open`, `xcode-select` and `brew` that record their calls: the app and its parts, the Dock
+  once and not twice, every "no" honoured, the Intel warning, no Python (python.org; Homebrew), no Git, and not a
+  Mac. The workflow runs it on a Mac runner into a folder of the runner, tries its Dock step there (allowed to fail:
+  the runner's Dock is no person's), and on the Intel runner checks that it warns and stops when told no.
+- Not checked: that the Dock shows the entry on a person's Mac, and what Gatekeeper does with the file downloaded in a
+  ZIP file [UNVERIFIED, both; docs/RUNNING.md, "The control panel"].
+
