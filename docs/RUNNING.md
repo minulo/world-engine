@@ -447,7 +447,7 @@ Everything the app made lives inside the `world-engine` folder (the environment 
 in `worlds/`, about 37 MB each), so deleting the folder removes it all, except the shortcuts, the app or the entry,
 which live outside it: the panel's **Delete…** removes those too. On a Mac, a World Engine left in the Dock then shows
 a question mark: drag it out of the Dock. On Ubuntu the icon leaves the Dock by itself, a few seconds after the entry
-is gone [MEASURED beside a real GNOME Shell without a screen: 2 s]; its name stays in the Dock's list, where it shows
+is gone [MEASURED beside a real GNOME Shell without a screen: 2 s in one run, 6 s in another]; its name stays in the Dock's list, where it shows
 nothing, until you next pin or unpin anything, when GNOME Shell writes the list anew without it [DOCUMENTED:
 `ui/appFavorites.js` of gnome-shell 46.0 writes back only the names it found an application for]. If you delete the
 folder without the panel's **Delete…**, remove the entry yourself: `rm ~/.local/share/applications/world-engine.desktop`.

@@ -1,0 +1,5 @@
+python3-tk 3.12.3-0ubuntu1
+x11-utils 7.7+6build2
+Python's Tk: 8.6.14
+WM_CLASS(STRING) = "worldEngine", "Worldengine"
+WM_NAME(STRING) = "World Engine"

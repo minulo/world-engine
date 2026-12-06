@@ -1,0 +1,26 @@
+dconf-service 0.40.0-4ubuntu0.1
+gnome-shell-common 46.0-0ubuntu6~24.04.18
+libglib2.0-bin 2.80.0-6ubuntu3.10
+--- 1. a schema that is not installed: get
+No such schema “org.gnome.no-such-schema”
+exit code 1
+--- 2. no session bus: get, then set, then get again
+['ubuntu-desktop-bootstrap_ubuntu-desktop-bootstrap.desktop', 'firefox_firefox.desktop', 'org.gnome.Evolution.desktop', 'org.gnome.Nautilus.desktop', 'org.gnome.Rhythmbox3.desktop', 'libreoffice-writer.desktop', 'snap-store_snap-store.desktop', 'yelp.desktop']
+exit code 0
+
+(process:13053): dconf-WARNING **: 09:15:19.081: failed to commit changes to dconf: Cannot autolaunch D-Bus without X11 $DISPLAY
+exit code of set: 0
+['ubuntu-desktop-bootstrap_ubuntu-desktop-bootstrap.desktop', 'firefox_firefox.desktop', 'org.gnome.Evolution.desktop', 'org.gnome.Nautilus.desktop', 'org.gnome.Rhythmbox3.desktop', 'libreoffice-writer.desktop', 'snap-store_snap-store.desktop', 'yelp.desktop']
+exit code 0
+--- 3. with a session bus (dbus-run-session): set, get; an empty list; a name with an apostrophe; not a list
+exit code of set: 0
+['a.desktop', 'world-engine.desktop']
+@as []
+["it's.desktop", 'b c.desktop']
+unknown keyword:
+  not a list
+  ^^^       
+exit code of set: 1
+--- 4. the keyfile backend, with no bus: set, get (what the test with the real gsettings uses)
+exit code of set: 0
+['k.desktop']
