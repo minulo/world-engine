@@ -2,7 +2,7 @@
 
 Every operation, for every system, in one place: [install](#1-install), [open](#2-open-the-app),
 [close](#3-close-the-app), [upgrade](#4-upgrade), [delete](#5-delete), and [when something goes wrong](#6-when-something-goes-wrong).
-On Windows and macOS, a window does the same with buttons and shows whether the engine is running:
+A window does the same with buttons and shows whether the engine is running:
 [the control panel](#the-control-panel).
 Pick your system in each section. What the launcher does, the time and disk it takes, and what was tested where are
 in the README, under "Run it on your computer".
@@ -10,15 +10,15 @@ in the README, under "Run it on your computer".
 | Your computer | Use |
 |---|---|
 | macOS on Apple silicon (M1 and later) | the app World Engine in the Dock, which the install of section 1 makes; or the launcher, `scripts/run.sh` |
-| Ubuntu (or another Linux) | the launcher, `scripts/run.sh` (no icon is made there) |
+| Ubuntu (or another Linux) | the icon World Engine in the Ubuntu Dock and among the applications, which the install of section 1 makes; or the launcher, `scripts/run.sh` |
 | Windows 10 or 11 | the shortcut World Engine on the Desktop and in the Start menu, which the install of section 1 makes; or the launcher, `scripts\run.cmd` |
 | macOS on an Intel processor | Docker: the engine's pinned packages cannot be installed there |
 | Any of these, if you prefer containers | Docker |
 
-Until the branches of this work are merged, `main` has no launcher, and the Mac installer `Install World Engine.command`
-is only on the newest of them, `claude/quirky-newton-a5zchs-realm` (the branch `claude/quirky-newton-a5zchs`, which this
-page named before, does not hold it): the install below switches to that branch. Once it is merged, leave out the
-`git checkout` line.
+Until the branches of this work are merged, `main` has no launcher, and the icon on Ubuntu is only on the newest of
+them, `claude/brave-johnson-v0b7u2`, which holds everything of `claude/quirky-newton-a5zchs-realm` (the branch with the Mac
+installer `Install World Engine.command`, which this page named before) and the Ubuntu icon on top of it: the install
+below switches to that branch. Once it is merged, leave out the `git checkout` line.
 
 ## The control panel
 
@@ -28,7 +28,8 @@ on the same folder, and the panel also sees, and can stop, a server that was sta
 engine first (section 1); the panel's first Start does the rest.
 
 The panel needs Python with tkinter. The installers from python.org include it, on Windows and on macOS. Homebrew's
-Python does not: add it with `brew install python-tk@3.13`.
+Python does not: add it with `brew install python-tk@3.13`. Ubuntu's Python does not either: add it with
+`sudo apt install python3-tk` (section 1 does).
 
 ### Open it
 
@@ -36,16 +37,41 @@ Python does not: add it with `brew install python-tk@3.13`.
 |---|---|---|
 | Windows | The install of section 1 ends with it: `.\scripts\panel.cmd -InstallShortcut`. Or: `.\scripts\panel.cmd` in PowerShell, or double-click `panel.cmd` in the `scripts` folder, then press **Install shortcut** | "World Engine" on the Desktop or in the Start menu |
 | macOS | The install of section 1 ends with it: `"./Install World Engine.command" --yes` in Terminal. Or: double-click `Install World Engine.command` in the Finder. It opens a Terminal window, finds a Python with tkinter (and offers to install one with Homebrew, or opens python.org's page), makes the app, asks whether to put it in the Dock, and opens it. Or: `scripts/panel.command` in Terminal, then press **Install app** (or run `scripts/panel.command --install-app`) | "World Engine" in the Dock, in the Applications folder of your home folder (`~/Applications`), or from Spotlight |
+| Ubuntu | The install of section 1 ends with it: `scripts/panel.command --install-app --yes` in a terminal. It makes the entry World Engine among your applications and puts it in the Ubuntu Dock. Or: `scripts/panel.command`, then press **Install icon**, which asks about the Dock | "World Engine" in the Dock (the strip of icons at the left of the screen), or under **Show Apps** (the button at the Dock's foot), or by pressing the Super key and typing its name |
 
-The shortcut and the app open the panel of the folder they were made from. If you move the folder, open the panel from
-the folder's new place and install them again (on a Mac: double-click `Install World Engine.command` again; it makes
-the app afresh and leaves the Dock as it is if World Engine is there already).
+The shortcut, the app and the entry open the panel of the folder they were made from. If you move the folder, open the
+panel from the folder's new place and install them again (on a Mac: double-click `Install World Engine.command` again;
+it makes the app afresh and leaves the Dock as it is if World Engine is there already; on Ubuntu:
+`scripts/panel.command --install-app` again, which does the same).
 
 `Install World Engine.command` changes nothing else. In Terminal it takes `--yes` (answer yes to each question),
 `--no-dock`, `--no-open`, `--dest FOLDER` and `--python EXE`; `--help` lists them. It is tested with stand-ins for
 macOS's commands (`tests/test_mac_install.py`), and the workflow runs it on a Mac runner. That runner's Dock is no
 person's: that World Engine appears in your Dock after the installer's `defaults write com.apple.dock` and a restart
 of the Dock was not seen by anyone [UNVERIFIED]. If it does not appear, drag the app from `~/Applications` to the Dock.
+
+On Ubuntu, `scripts/panel.command --install-app` does two things and changes nothing else.
+
+1. It writes one file, `~/.local/share/applications/world-engine.desktop`: a desktop entry, the kind of file from which
+   Ubuntu's desktop (GNOME) and other Linux desktops draw their list of applications. It names the panel of this
+   folder, the Python that ran the install, and the icon `panel/assets/world-engine.png`. It carries a line that says
+   which folder's panel made it; a file of that name without such a line is somebody else's, and the install then
+   stops and leaves it alone.
+2. It asks "Put World Engine in the Dock? [Y/n]" and, on yes, adds the name `world-engine.desktop` at the end of the
+   Dock's list (GNOME Shell's list of favourites, which the Ubuntu Dock shows: `gsettings get org.gnome.shell
+   favorite-apps`). It does not ask when the name is there already, and then changes nothing. `--yes` answers yes
+   without asking; `--no-dock` leaves the Dock as it is. On a desktop that is not GNOME (no `gsettings` command, or
+   none that knows GNOME Shell) it says so in one sentence and makes the entry alone: look for World Engine in that
+   desktop's own list of applications.
+
+The Dock shows the icon a few seconds after the command has ended, without logging out. What was checked, and how
+[MEASURED on 2026-12-06 in a container of Ubuntu 24.04.5, not on a person's desktop; "How it knows, and what was
+checked", below]: beside a real GNOME Shell 46.0 in Ubuntu's mode with the Ubuntu Dock, run without a screen, the
+command of section 1 put a World Engine icon in the Dock 6 seconds later; a second run changed nothing; started from
+that icon, the panel's window opened and counted as that icon's; the panel's **Delete…** took the icon out of the
+Dock again. Not seen by anyone: the same on a real Ubuntu desktop, with a screen, a mouse and a person's own settings
+[UNVERIFIED]. If the icon is not in the Dock half a minute after the install, read what the install printed (it says
+why it left the Dock alone); or press the Super key, type World Engine, right-click it and choose **Pin to Dash**.
 
 ### The light
 
@@ -69,15 +95,15 @@ what it does at the foot of the window.
 
 | Button | What it does |
 |---|---|
-| **Start** | Runs the launcher of section 2 without a browser (`scripts/run.sh --no-browser` on macOS, `scripts\run.ps1 -NoBrowser` on Windows), with the port and the world of the settings. Its output appears under **Details** and in `.worldengine/launcher.log`. |
+| **Start** | Runs the launcher of section 2 without a browser (`scripts/run.sh --no-browser` on macOS and Ubuntu, `scripts\run.ps1 -NoBrowser` on Windows), with the port and the world of the settings. Its output appears under **Details** and in `.worldengine/launcher.log`. |
 | **Stop** | Stops the engine: it asks the server to stop, and if the server does not, it ends the process. This works for a server started from a terminal too. In the middle of a build it warns first: the world being built is thrown away, because a world is written to disk only at the very end. At most a folder `<world>.partial` is left, which the next build removes. |
 | **Open in browser** | Opens the viewer. |
 | **Upgrade…** | Asks first. It stops the engine if it runs and fetches the newest code of the version chosen under **Version**: of the version this copy is on already with `git pull --ff-only`, of another one by switching to it (`git fetch`, then `git checkout`). If the code changed, it deletes the default world `worlds/first.zarr`, and `worlds/first-magic.zarr`, the default world with magic, so that the next start builds it with the new engine (section 4 says why). Other worlds are kept. If Git is missing, the repository cannot be reached, or your copy has changes or commits of its own that stand in the way, it says so and changes nothing. Afterwards it offers to start; if the panel's own code changed, it offers to open the panel again instead, so that the new panel is the one you use. |
 | **Rebuild world…** | Asks first. It deletes the selected world and starts, which builds the world again. |
 | **Reset environment…** | Asks first. It deletes `.venv` (about 450 MB); the next start makes it again and downloads the packages. Use it when the packages are broken. |
-| **Open folder** | Shows the `world-engine` folder in Explorer or the Finder. |
-| **Install shortcut** (Windows), **Install app** (macOS) | Makes the shortcuts or the app described above. |
-| **Delete…** | Asks first, with the list of what it removes: `.venv`, `worlds/`, `.worldengine/` (the panel's settings and logs) and the shortcuts or the app it installed. It does not remove the `world-engine` folder itself, Python or Git. After the panel has closed, delete the folder as section 5 says. |
+| **Open folder** | Shows the `world-engine` folder in Explorer, the Finder or Ubuntu's file manager. |
+| **Install shortcut** (Windows), **Install app** (macOS), **Install icon** (Ubuntu) | Makes the shortcuts, the app or the entry described above. On Ubuntu it then asks whether to put World Engine in the Dock. |
+| **Delete…** | Asks first, with the list of what it removes: `.venv`, `worlds/`, `.worldengine/` (the panel's settings and logs) and the shortcuts, the app or the entry it installed. It does not remove the `world-engine` folder itself, Python or Git. After the panel has closed, delete the folder as section 5 says. |
 | **Details**, **Copy log**, **Open log** | Show the launcher's output, copy it (to send to someone who helps), or open its file. |
 | Settings: **Port**, **World** | The port (8765 unless you change it) and the world to serve: one of the worlds in `worlds/`, or a new name, which Start builds. The panel keeps them in `.worldengine/panel.json`. They can be changed while the engine is stopped. |
 | Settings: **Magic** | The switch for the whole invented magic system (the fantasy layer `enchanted`, which lays `magic`, `magic-warming` and `realm` before it): a world that Start builds then has mana, and the mana changes it: its heat warms the climate, tempest mana calls water into the air over land, which falls as rain, and where mana gathers it works wonders (sky isles, crystal wastes, ember fields, rime groves, storm crowns, everbloom, glimmer sea). It also has the Realm, a second land beyond the veil made of the world's mana, which the viewer shows with the switch **World / The Realm**. Ticking the box moves the default world to `worlds/first-enchanted.zarr`; clearing it moves it back to the plain world, which stays as it was. A magic world takes about two and a half minutes to build on the preview mesh (the plain one about one and a half). All of it is invented and claims nothing about any real world. |
@@ -140,6 +166,29 @@ such run showed that the closing window still read its queue once more and print
 Windows and macOS the workflow runs the same tests and the self-test of the window, which shows a made-up list of
 versions; nobody has chosen a version by hand there.
 
+The icon on Ubuntu was checked in four ways, none of them a person at a desktop [all MEASURED on 2026-12-06 in a
+container of Ubuntu 24.04.5 LTS; the logs, the script and the pictures are in `handoff/linux_icon/`].
+
+- With stand-ins (`tests/test_linux_install.py`): `scripts/panel.command --install-app` runs with a made-up `gsettings`
+  that records its calls, on a PATH that holds nothing else of the system's. The entry's lines; the Dock's list once
+  and not twice; every "no" (the answer n, no answer at all, `--no-dock`); no `gsettings`; a `gsettings` without GNOME
+  Shell's list; a file of the entry's name that somebody else made; and a `gsettings` that returns success and
+  changes nothing, which is what the real one does outside a desktop session (over SSH): the install reads the list
+  again and says that the Dock was not changed.
+- With freedesktop.org's own tools: `desktop-file-validate` 0.27 finds nothing wrong with the entry, and `gio launch`
+  (GLib 2.80.0, the code GNOME starts applications with) starts from it exactly the command meant, for folder names
+  with spaces, quotes, dollar signs, backticks and backslashes. One case fails and is kept as an expected failure: if
+  the Python itself stands in a folder with a percent sign in its name, GLib does not load the entry.
+- With the real `gsettings` 2.80.0 and GNOME Shell's real schema, writing to a file of the test's own: the list gets
+  the name once, and the second run says it is there already.
+- Beside a real GNOME Shell 46.0 with the Ubuntu Dock 90ubuntu3, in Ubuntu's mode, without a screen
+  (`handoff/linux_icon/shell_dock.sh`): what "Open it", above, reports. The pictures there show the globe in the Dock.
+
+The Desktop Entry Specification of freedesktop.org, which defines the entry's lines, could not be opened from the
+build environment; the lines rest on freedesktop.org's validator and on GLib, read as source and run
+(`docs/BUILD_NOTES.md`, section 38). Not checked at all: Ubuntu 22.04, 25.04, 25.10 and 26.04; a desktop other than
+GNOME; a click with a mouse [UNVERIFIED].
+
 Two things about the macOS app were not checked by hand:
 
 - Gatekeeper. macOS checks an app when it is first opened if the app carries the quarantine attribute, which the
@@ -168,7 +217,7 @@ Homebrew's Python comes without it.
 brew install python@3.13 python-tk@3.13 git
 git clone https://github.com/minulo/world-engine.git
 cd world-engine
-git checkout claude/quirky-newton-a5zchs-realm
+git checkout claude/brave-johnson-v0b7u2
 "./Install World Engine.command" --yes
 ```
 
@@ -193,10 +242,11 @@ includes tkinter, and Git with Apple's command line tools (`xcode-select --insta
 
 ```
 sudo apt update
-sudo apt install -y git python3.13 python3.13-venv
+sudo apt install -y git python3.13 python3.13-venv python3-tk
 git clone https://github.com/minulo/world-engine.git
 cd world-engine
-git checkout claude/quirky-newton-a5zchs-realm
+git checkout claude/brave-johnson-v0b7u2
+scripts/panel.command --install-app --yes
 ```
 
 ### Ubuntu 22.04, 24.04 or 26.04
@@ -208,14 +258,38 @@ sudo apt update
 sudo apt install -y git software-properties-common
 sudo add-apt-repository -y ppa:deadsnakes/ppa
 sudo apt update
-sudo apt install -y python3.13 python3.13-venv
+sudo apt install -y python3.13 python3.13-venv python3-tk
 git clone https://github.com/minulo/world-engine.git
 cd world-engine
-git checkout claude/quirky-newton-a5zchs-realm
+git checkout claude/brave-johnson-v0b7u2
+scripts/panel.command --install-app --yes
 ```
 
-On Ubuntu, any release, the install ends here and makes no icon: the panel makes shortcuts on Windows and macOS only.
-Open the engine with `scripts/run.sh` (section 2).
+On Ubuntu, any release, the last line is the step that makes the icon. It writes the entry World Engine, with its
+icon, into the list of applications of your home folder (`~/.local/share/applications/world-engine.desktop`) and adds
+it at the end of the Ubuntu Dock, the strip of icons at the left of the screen; it prints the file it made and
+"World Engine is in the Dock." The icon appears there a few seconds later, without logging out. `--yes` answers yes
+to the one question the command has, "Put World Engine in the Dock? [Y/n]"; without it the command asks first, and
+`--no-dock` leaves the Dock as it is. Run again, it writes the entry afresh and leaves the Dock alone if World Engine
+is there already. Unlike the Mac installer, it does not open the panel: click the new icon, then press **Start**
+(section 2).
+
+`python3-tk` is tkinter, the part of Python that draws the panel's window, for the Python that comes with Ubuntu. The
+panel runs with any Python 3.13, 3.12 or 3.14 that has tkinter, and needs nothing else; the engine itself runs with
+Python 3.13 in its own environment, which the first Start makes. So the panel runs with Ubuntu's own Python on 24.04
+(3.12), 25.10 (3.13) and 26.04 (3.14) [MEASURED on 24.04, where the command above chose `/usr/bin/python3.12`;
+for 25.10 and 26.04 DOCUMENTED only: the package lists of archive.ubuntu.com, read on 2026-12-06, hold `python3-tk`
+3.13.5 and 3.14.3; 25.04 was not looked at]. On 22.04 Ubuntu's own Python is 3.10, which the panel does not take:
+there install the tkinter of the deadsnakes Python as well, `sudo apt install -y python3.13-tk`, before the last line
+[UNVERIFIED: that the deadsnakes archive has a package of that name; its list could not be opened from the build
+environment]. If the last line says that no Python with tkinter was found, that is what is missing.
+
+Nobody has seen this on a real Ubuntu desktop yet; it was run beside a real GNOME Shell with the Ubuntu Dock in a
+container ["The control panel", above, says what was checked]. If the icon is not in the Dock after half a minute,
+press the Super key, type World Engine, right-click it and choose **Pin to Dash**. On another desktop than Ubuntu's
+(KDE, Xfce and others) the command makes the entry, says in one sentence that it left the Dock alone, and World Engine
+should then stand in that desktop's own list of applications [INFERRED: such desktops read the same folder of
+entries; none was tried].
 
 ### Windows 10 or 11 (PowerShell)
 
@@ -229,7 +303,7 @@ Close PowerShell and open a new window, so that it finds Python and Git. Then:
 ```
 git clone https://github.com/minulo/world-engine.git
 cd world-engine
-git checkout claude/quirky-newton-a5zchs-realm
+git checkout claude/brave-johnson-v0b7u2
 .\scripts\panel.cmd -InstallShortcut
 ```
 
@@ -254,7 +328,7 @@ Install Docker Desktop (macOS, Windows) or Docker Engine (Linux), then:
 ```
 git clone https://github.com/minulo/world-engine.git
 cd world-engine
-git checkout claude/quirky-newton-a5zchs-realm
+git checkout claude/brave-johnson-v0b7u2
 docker compose build
 ```
 
@@ -268,6 +342,7 @@ With the icon that the install of section 1 made:
 | System | How |
 |---|---|
 | macOS | click World Engine in the Dock (or open it from `~/Applications`, or from Spotlight) |
+| Ubuntu | click World Engine in the Dock (or press the Super key and type World Engine, or find it under **Show Apps**) |
 | Windows | double-click World Engine on the Desktop, or choose it in the Start menu |
 
 This opens the control panel, not the browser. Press **Start**; the light turns green when the engine answers, and
@@ -369,9 +444,14 @@ Remove-Item -Recurse -Force .venv           # Windows
 ## 5. Delete
 
 Everything the app made lives inside the `world-engine` folder (the environment `.venv`, about 450 MB, and the worlds
-in `worlds/`, about 37 MB each), so deleting the folder removes it all, except the shortcuts or the app, which live
-outside it: the panel's **Delete…** removes those too. A World Engine left in the Dock then shows a question mark:
-drag it out of the Dock. Close the app first, then from the folder that holds `world-engine`:
+in `worlds/`, about 37 MB each), so deleting the folder removes it all, except the shortcuts, the app or the entry,
+which live outside it: the panel's **Delete…** removes those too. On a Mac, a World Engine left in the Dock then shows
+a question mark: drag it out of the Dock. On Ubuntu the icon leaves the Dock by itself, a few seconds after the entry
+is gone [MEASURED beside a real GNOME Shell without a screen: 2 s]; its name stays in the Dock's list, where it shows
+nothing, until you next pin or unpin anything, when GNOME Shell writes the list anew without it [DOCUMENTED:
+`ui/appFavorites.js` of gnome-shell 46.0 writes back only the names it found an application for]. If you delete the
+folder without the panel's **Delete…**, remove the entry yourself: `rm ~/.local/share/applications/world-engine.desktop`.
+Close the app first, then from the folder that holds `world-engine`:
 
 ```
 rm -rf world-engine                                 # macOS, Ubuntu
@@ -392,7 +472,7 @@ Python and Git stay installed; remove them only if nothing else of yours uses th
 
 ```
 brew uninstall python@3.13                          # macOS
-sudo apt remove python3.13 python3.13-venv          # Ubuntu
+sudo apt remove python3.13 python3.13-venv          # Ubuntu (python3-tk too, if nothing else of yours draws windows with Python)
 winget uninstall -e --id Python.Python.3.13         # Windows
 ```
 
@@ -407,7 +487,11 @@ winget uninstall -e --id Python.Python.3.13         # Windows
 | `git clone` asks for a password | use a GitHub personal access token, or `gh auth login` first |
 | Windows: the window closes at once after a double-click | open PowerShell in the folder and run `.\scripts\run.cmd` to read the message |
 | Anything else after an upgrade | delete `.venv` and the world (section 4) and open the app again |
-| The panel: `This Python has no tkinter` | macOS with Homebrew: `brew install python-tk@3.13`; or install Python 3.13 from python.org, which includes tkinter. Windows: run the Python installer again, choose Modify, tick "tcl/tk and IDLE" |
+| The panel: `This Python has no tkinter` | macOS with Homebrew: `brew install python-tk@3.13`; or install Python 3.13 from python.org, which includes tkinter. Windows: run the Python installer again, choose Modify, tick "tcl/tk and IDLE". Ubuntu: `sudo apt install python3-tk` |
+| Ubuntu: `The Dock is left as it is: ...` | the sentence says why: no `gsettings` or no GNOME Shell (another desktop: look for World Engine in its list of applications), or a list of favourites that could not be read |
+| Ubuntu: `The Dock could not be changed: ...` | the command ran outside the desktop's own session (over SSH, for example): run `scripts/panel.command --install-app` again in a terminal of the desktop; or press the Super key, type World Engine, right-click it and choose **Pin to Dash** |
+| Ubuntu: `refused: ... world-engine.desktop exists and was not made by this panel` | a file of that name by somebody else stands in `~/.local/share/applications`: move it away, then run the install again |
+| Ubuntu: the icon is in the Dock, but nothing opens, or the icon has gone | the `world-engine` folder was moved, or the Python that ran the install was removed: run `scripts/panel.command --install-app` again from the folder |
 | The panel shows Running, but Stop is greyed out ("started without a run file") | a server of an older engine, or of another folder: stop it with Ctrl+C where it was started |
 | The panel says another program uses the port | close that program, or choose another port in the panel's settings |
 | The macOS app says the folder is gone | the `world-engine` folder was moved: open the panel from its new place (`scripts/panel.command`) and press **Install app** again |

@@ -8,6 +8,7 @@ which process serves there, so that the panel can stop a server that it did not 
 """
 from __future__ import annotations
 
+import ast
 import json
 import os
 import plistlib
@@ -37,6 +38,9 @@ ENGINE_WORLDS = (DEFAULT_WORLD, MAGIC_WORLD, OLD_MAGIC_WORLD)   # the worlds the
 APP_NAME = "World Engine"
 ON_WINDOWS = sys.platform == "win32"
 ON_MAC = sys.platform == "darwin"
+ENTRY_NAME = "world-engine.desktop"        # the desktop entry file of Linux; its name is also what the Dock's list holds
+ENTRY_MARKER = "X-World-Engine-Repo"       # the key of the entry that says which folder's panel made it
+DOCK_SCHEMA, DOCK_KEY = "org.gnome.shell", "favorite-apps"   # the favourites of GNOME Shell, which the Ubuntu Dock shows
 
 # The states the light shows.
 STOPPED, INSTALLING, BUILDING, STARTING, RUNNING, STOPPING, WORKING, ERROR = (
@@ -892,6 +896,9 @@ class Controller:
                         out.append(str(p))
                 except OSError:
                     pass
+            elif p.suffix == ".desktop":
+                if entry_repo(p) == str(self.repo.resolve()):
+                    out.append(str(p))
             elif p.exists():
                 out.append(str(p))
         return out
@@ -923,15 +930,19 @@ class Controller:
         except OSError:
             pass
 
-    def install_shortcut(self, dest=None) -> list:
+    def install_shortcut(self, dest=None, kind=None) -> list:
         """Windows: "World Engine.lnk" on the Desktop and in the Start menu (or in `dest`); macOS: the app
-        ~/Applications/World Engine.app (or in `dest`). Returns the paths made."""
-        if ON_WINDOWS:
-            made = install_windows_shortcuts(self.repo, [dest] if dest else None)
-        elif ON_MAC or dest:
+        ~/Applications/World Engine.app (or in `dest`); Linux, and any other system: the desktop entry file
+        world-engine.desktop in the user's folder of applications (or in `dest`). Returns the paths made. `kind`
+        names the app ("app") or the entry ("entry") on any system: both are plain files, and the Mac installer names
+        the app so that its tests run on Linux. The Dock is not touched here (dock_step, below)."""
+        kind = kind or ("shortcut" if ON_WINDOWS else "app" if ON_MAC else "entry")
+        if kind == "app":
             made = [install_mac_app(self.repo, dest)]
+        elif kind == "entry":
+            made = [install_linux_entry(self.repo, dest)]
         else:
-            raise ControlError("Shortcuts are made on Windows and macOS only; on Linux run: python3 panel/world_engine_panel.py")
+            made = install_windows_shortcuts(self.repo, [dest] if dest else None)
         self._remember_shortcuts(made)
         return made
 
@@ -1050,8 +1061,208 @@ def install_mac_app(repo=REPO, dest=None, python=None) -> Path:
     return app
 
 
+# ---------------------------------------------------------------------------------------------- Linux: the entry and the Dock
+# What these lines rest on. The Desktop Entry Specification of freedesktop.org could not be opened from the build
+# environment on 2026-12-06 [UNVERIFIED against its text]. In its place stand:
+#   * freedesktop.org's own validator, desktop-file-utils 0.27 (src/validate.c, read from the source package of Ubuntu
+#     24.04), whose comments list the specification's rules that it checks [DOCUMENTED: that file]: the keys Type and
+#     Name are required; Exec, Path, Icon, Terminal, Comment and StartupWMClass are keys of an application; a key that
+#     extends the format starts with "X-"; an absolute path as Icon is taken as the icon's file; and the rules of the
+#     Exec key quoted at desktop_exec below;
+#   * GLib 2.80.0 (glib/gkeyfile.c, gio/gdesktopappinfo.c, the same way), the code GNOME reads entries with;
+#   * runs here [MEASURED on 2026-12-06, Ubuntu 24.04.5 in a container]: desktop-file-validate 0.27 finds nothing
+#     wrong with the entry, and `gio launch` (GLib 2.80.0) starts from it the very command meant, for folder names
+#     with spaces, quotes, dollar signs, backticks, backslashes and percent signs (tests/test_linux_install.py).
+def applications_dir(env=None) -> Path:
+    """The user's own folder of desktop entries: $XDG_DATA_HOME/applications, where XDG_DATA_HOME is ~/.local/share
+    unless it is set [DOCUMENTED: GLib 2.80.0, glib/gutils.c, g_build_user_data_dir, and gio/gdesktopappinfo.c, which
+    reads the folder "applications" in it]. A value that is not an absolute path is ignored here, as the XDG Base
+    Directory Specification is recalled to ask [UNVERIFIED: its text could not be opened]; GLib 2.80.0 takes any value
+    that is not empty, so with such a setting, which is a broken one, a desktop would look somewhere else."""
+    env = os.environ if env is None else env
+    base = env.get("XDG_DATA_HOME", "")
+    return (Path(base) if base and os.path.isabs(base) else Path.home() / ".local" / "share") / "applications"
+
+
+def desktop_string(text) -> str:
+    """A value of a desktop entry as it is written: a backslash, a newline, a tab and a carriage return are written as
+    a backslash and then a backslash, n, t or r, and a space at either end as a backslash and s, since spaces around
+    the "=" are ignored [DOCUMENTED: GLib 2.80.0, glib/gkeyfile.c, the description of the format at its head]."""
+    out = str(text).replace("\\", "\\\\").replace("\n", "\\n").replace("\t", "\\t").replace("\r", "\\r")
+    if out.startswith(" "):
+        out = "\\s" + out[1:]
+    if out.endswith(" "):
+        out = out[:-1] + "\\s"
+    return out
+
+
+def desktop_unstring(written) -> str:
+    """desktop_string, undone."""
+    plain, out, i = {"s": " ", "n": "\n", "t": "\t", "r": "\r", "\\": "\\"}, "", 0
+    while i < len(written):
+        if written[i] == "\\" and i + 1 < len(written) and written[i + 1] in plain:
+            out, i = out + plain[written[i + 1]], i + 2
+        else:
+            out, i = out + written[i], i + 1
+    return out
+
+
+EXEC_PLAIN = frozenset("abcdefghijklmnopqrstuvwxyzABCDEFGHIJKLMNOPQRSTUVWXYZ0123456789-_./+,:@=")
+
+
+def desktop_exec(argv) -> str:
+    """The value of the Exec key for a command and its arguments. The rules [DOCUMENTED: desktop-file-utils 0.27,
+    src/validate.c, the comment above handle_exec_key, which lists them as the specification's]: an argument that
+    holds a reserved character (space, tab, newline, the two quotes, backslash, > < ~ | & ; $ * ? # ( ) and the
+    backtick) must stand in double quotes, in which a backslash goes before a double quote, a backtick, a dollar sign
+    and a backslash; a literal percent sign is written %%; and the escapes of a string value are applied to the whole
+    line afterwards, so that a backslash inside quotes ends as four. An argument is left bare only if it is made of
+    letters, digits and - _ . / + , : @ = alone, which is narrower than the rule asks."""
+    words = []
+    for arg in map(str, argv):
+        if not (arg and all(c in EXEC_PLAIN for c in arg)):
+            arg = '"' + "".join("\\" + c if c in '"`$\\' else c for c in arg) + '"'
+        words.append(arg.replace("%", "%%"))
+    return desktop_string(" ".join(words))
+
+
+def entry_repo(entry):
+    """The folder whose panel made this desktop entry (its marker), or None if no panel made it."""
+    try:
+        text = Path(entry).read_text(encoding="utf-8")
+    except (OSError, UnicodeError):
+        return None
+    for line in text.splitlines():
+        key, eq, value = line.partition("=")
+        if eq and key.strip() == ENTRY_MARKER:
+            return desktop_unstring(value.strip())
+    return None
+
+
+def linux_entry_text(repo, python) -> str:
+    """The lines of world-engine.desktop. StartupWMClass is the class of the panel's window, by which a desktop can tell
+    that the window belongs to this entry [MEASURED on 2026-12-06: Tk 8.6.14 of python3-tk 3.12.3 under Xvfb gives the
+    window of tk.Tk(className="WorldEngine") the WM_CLASS "worldEngine", "Worldengine" (xprop); UNVERIFIED: that the
+    Ubuntu Dock then shows the open panel under this icon and not under a second one]."""
+    repo = Path(repo)
+    return "\n".join([
+        "# Made by the World Engine control panel (panel/control.py, install_linux_entry). It opens the panel of the",
+        "# folder named below; move that folder and the entry must be made again from the panel.",
+        "[Desktop Entry]",
+        "Type=Application",
+        f"Name={APP_NAME}",
+        "Comment=Start, stop and upgrade the world engine",
+        f"Exec={desktop_exec([python, repo / 'panel' / 'world_engine_panel.py'])}",
+        f"Path={desktop_string(repo)}",
+        f"Icon={desktop_string(repo / 'panel' / 'assets' / 'world-engine.png')}",
+        "Terminal=false",
+        "StartupWMClass=Worldengine",
+        f"{ENTRY_MARKER}={desktop_string(repo)}",
+    ]) + "\n"
+
+
+def install_linux_entry(repo=REPO, dest=None, python=None) -> Path:
+    """Make the desktop entry file world-engine.desktop in the user's folder of applications (or in `dest`): the lines
+    above, which run the panel of this folder with the Python that installs the entry. An entry that carries no
+    marker of a panel is somebody else's and is left alone. The file is written beside its place and then moved
+    there, so that a desktop that watches the folder never reads half of it."""
+    repo = Path(repo).resolve()
+    folder = Path(dest) if dest else applications_dir()
+    entry = folder / ENTRY_NAME
+    if (entry.exists() or entry.is_symlink()) and entry_repo(entry) is None:
+        raise ControlError(f"{entry} exists and was not made by this panel; it is left alone. Move it away and try again.")
+    folder.mkdir(parents=True, exist_ok=True)
+    part = folder / (ENTRY_NAME + ".part")
+    part.write_text(linux_entry_text(repo, python or sys.executable), encoding="utf-8")
+    os.replace(part, entry)
+    return entry
+
+
+def parse_strings(text):
+    """A list of names as `gsettings get` prints it: ['a.desktop', "b's.desktop"], or @as [] for an empty one
+    [MEASURED on 2026-12-06 with gsettings 2.80.0]. None if the text is anything else."""
+    text = text.strip()
+    if text.startswith("@as"):
+        text = text[3:].strip()
+    try:
+        value = ast.literal_eval(text)
+    except (ValueError, SyntaxError, MemoryError, RecursionError):
+        return None
+    return value if isinstance(value, list) and all(isinstance(v, str) for v in value) else None
+
+
+def write_strings(names) -> str:
+    """The same list as `gsettings set` takes it."""
+    return "[" + ", ".join("'" + n.replace("\\", "\\\\").replace("'", "\\'") + "'" for n in names) + "]"
+
+
+def _gsettings(*args):
+    """Run gsettings; None where there is no such command. A failure to run it counts as a failure of the command."""
+    exe = shutil.which("gsettings")
+    if not exe:
+        return None
+    try:
+        return subprocess.run([exe, *args], capture_output=True, text=True, timeout=30, stdin=subprocess.DEVNULL)
+    except (OSError, subprocess.TimeoutExpired) as e:
+        return subprocess.CompletedProcess([exe, *args], 1, "", str(e))
+
+
+def dock_favourites():
+    """The favourites of GNOME Shell, which the Ubuntu Dock shows: (the list, "") or (None, a plain sentence on why
+    there is no list to change). The key is org.gnome.shell favorite-apps, "List of desktop file IDs for favorite
+    applications" [DOCUMENTED: the schema file org.gnome.shell.gschema.xml of gnome-shell-common
+    46.0-0ubuntu6~24.04.18, taken out of the package]; the Ubuntu Dock draws its icons from GNOME Shell's own list of
+    favourites, which is read from that key and read again when the key changes [DOCUMENTED: dash.js of
+    gnome-shell-extension-ubuntu-dock 90ubuntu3 and ui/appFavorites.js of gnome-shell 46.0, taken out of the packages]."""
+    r = _gsettings("get", DOCK_SCHEMA, DOCK_KEY)
+    if r is None:
+        return None, ("The Dock is left as it is: there is no gsettings command here, so this desktop is not GNOME, the "
+                      "desktop of Ubuntu. Look for World Engine in your desktop's list of applications.")
+    if r.returncode != 0:
+        said = " ".join((r.stderr or r.stdout).split())[:200]
+        return None, (f"The Dock is left as it is: gsettings has no list of favourites of GNOME Shell here "
+                      f"({DOCK_SCHEMA} {DOCK_KEY}; it said: {said}), so this desktop is not GNOME, the desktop of "
+                      f"Ubuntu. Look for World Engine in your desktop's list of applications.")
+    names = parse_strings(r.stdout)
+    if names is None or parse_strings(write_strings(names)) != names:
+        return None, (f"The Dock is left as it is: its list of favourites could not be read "
+                      f"({' '.join(r.stdout.split())[:200]}). To put World Engine there yourself, find it among the "
+                      f"applications, right-click it and choose Pin to Dash.")
+    return names, ""
+
+
+def dock_step(entry, ask) -> str:
+    """Put the entry among the favourites of GNOME Shell, at the end, once: not if it is there, and only if `ask`
+    (a function that is given the question and returns True for yes) agrees. Returns the sentence to show. gsettings
+    is not believed on its word: outside a desktop session `gsettings set` returns 0 and changes nothing [MEASURED on
+    2026-12-06, gsettings 2.80.0 with no session bus: "failed to commit changes to dconf", exit code 0], so the list
+    is read again afterwards. The Shell finds an entry by its file name among the folders of applications, so an
+    entry made in another folder is not put in the list [INFERRED from ui/appFavorites.js, which looks each name up
+    with Shell.AppSystem.lookup_app and drops those it does not find]."""
+    entry, apps = Path(entry), applications_dir()
+    if entry.parent.resolve() != apps.resolve():
+        return f"The Dock is left as it is: it can show only an entry that is in {apps}, and this one is in {entry.parent}."
+    names, why_not = dock_favourites()
+    if names is None:
+        return why_not
+    if entry.name in names:
+        return f"{APP_NAME} is in the Dock already."
+    if not ask(f"Put {APP_NAME} in the Dock?"):
+        return "The Dock is left as it is."
+    wanted = names + [entry.name]
+    r = _gsettings("set", DOCK_SCHEMA, DOCK_KEY, write_strings(wanted))
+    after = dock_favourites()[0] if r is not None else None
+    if after == wanted:
+        return f"{APP_NAME} is in the Dock."
+    said = " ".join(((r.stderr or r.stdout) if r is not None else "").split())[:200]
+    return ("The Dock could not be changed: gsettings " + (f"said: {said}" if r is not None and r.returncode != 0 else
+            "took the new list, but the list is as it was, which is what happens outside a desktop session (over SSH, "
+            "for example)") + f". Run this again in a terminal of the desktop itself, or find {APP_NAME} among the "
+            "applications, right-click it and choose Pin to Dash.")
+
+
 def open_folder(path):
-    """Show a folder (or a file) in Explorer or the Finder."""
+    """Show a folder (or a file) in Explorer, the Finder or the desktop's file manager."""
     path = str(path)
     if ON_WINDOWS:
         os.startfile(path)                                       # noqa: the documented way on Windows

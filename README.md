@@ -1,13 +1,17 @@
 # World engine
 
 **To install, open, close, upgrade or delete it on macOS, Windows or Ubuntu, step by step: [docs/RUNNING.md](docs/RUNNING.md).**
-On Windows and macOS a window, the control panel, does it with buttons and shows whether the engine is running
+A window, the control panel, does it with buttons and shows whether the engine is running
 (docs/RUNNING.md, "The control panel"). On a Mac, the install of docs/RUNNING.md, section 1, ends with
 `"./Install World Engine.command" --yes`, which makes the app World Engine, with its icon, in `~/Applications`, puts it
 in the Dock and opens it; from then on it opens like any app. Double-clicking that file in the `world-engine` folder
 does the same and asks before it changes the Dock. On Windows the install ends with `.\scripts\panel.cmd
 -InstallShortcut`, which puts World Engine on the Desktop and in the Start menu; pinning it to the taskbar is left to
-you, since Windows lets no program pin itself. On Ubuntu no icon is made.
+you, since Windows lets no program pin itself. On Ubuntu the install ends with `scripts/panel.command --install-app
+--yes`, which writes the entry World Engine, with its icon, into the list of applications of your home folder and adds
+it to the Ubuntu Dock; without `--yes` it asks before it changes the Dock. This was run beside a real GNOME Shell with
+the Ubuntu Dock in a container, where the icon came into the Dock; nobody has seen it on a real Ubuntu desktop yet
+[docs/RUNNING.md, "The control panel", says what was checked].
 
 A generator for a planet's geography, natural systems and climate, in which every feature follows
 from a stated physical cause. The design is in the design document "World engine design: physical
@@ -50,7 +54,8 @@ You need Python 3.13, a 64-bit system and an internet connection for the first r
 
 For an icon to click in place of the command of the last column, see docs/RUNNING.md, section 1: on a Mac its last
 line makes the app World Engine and puts it in the Dock, on Windows it makes a shortcut on the Desktop and in the Start
-menu. On a Mac this also needs `brew install python-tk@3.13`, for the window of the app.
+menu, on Ubuntu it makes the entry World Engine among the applications and puts it in the Ubuntu Dock. For the window
+of the app this also needs tkinter: `brew install python-tk@3.13` on a Mac, `sudo apt install python3-tk` on Ubuntu.
 
 Python 3.13 is in the official archive of Ubuntu 25.04 and 25.10 only; 24.04 has 3.12 and 26.04 has 3.14, and
 the deadsnakes archive provides 3.13 for 22.04, 24.04 and 26.04 [DOCUMENTED: Launchpad, the publishing history of
@@ -363,7 +368,9 @@ refuses an option it does not know.
     tests/                the test suite; toy processes and the design's declarations as test data
     trials/               the two trials of build step 1 and their results
     tools/                development tools
-    scripts/              the launchers (run.sh; run.ps1 and run.cmd for Windows) and what the container runs
+    scripts/              the launchers (run.sh; run.ps1 and run.cmd for Windows) and what the container runs; and
+                          the panel's (panel.command, panel.cmd): on Ubuntu, panel.command --install-app is the last
+                          step of the install, which makes the icon and puts it in the Ubuntu Dock
     Install World Engine.command   on a Mac, the last step of the install: makes the app World Engine and puts it in
                           the Dock (it asks first, unless run with --yes)
     Dockerfile, compose.yaml   the engine in a container

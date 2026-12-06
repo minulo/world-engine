@@ -272,14 +272,20 @@ def test_the_exec_line_names_the_python_and_the_panel_whatever_the_folders_are_c
     assert unstring(k["Path"]) == str(repo)                                  # the folder the panel starts in
 
 
-@pytest.mark.skipif(not shutil.which("gio"), reason="gio (GLib's own reader of desktop entries) is not installed")
-@pytest.mark.parametrize("name", AWKWARD)
-def test_glib_starts_the_panel_from_the_entry_whatever_the_folders_are_called(tmp_path, name):
-    """`gio launch` starts a desktop entry with GLib's code, which GNOME Shell starts applications with [INFERRED: both
-    use GDesktopAppInfo]. A stand-in for Python writes down the arguments it was given and the folder it started in."""
-    repo, python, seen = tmp_path / name / "world-engine", tmp_path / name / "bin" / "python3", tmp_path / "seen.txt"
+GLIB_AND_PERCENT = ("[MEASURED on 2026-12-06, GLib 2.80.0 of Ubuntu 24.04] gio launch: \"Unable to load application "
+                    "information\" for an entry whose program stands in a folder with a percent sign in its name. "
+                    "The entry writes the sign as %%, as the rule for Exec asks; GLib looks for the program named by "
+                    "the first word of Exec before it turns %% into % (gio/gdesktopappinfo.c, "
+                    "g_desktop_app_info_load_from_keyfile), finds none of that name, and drops the entry. The "
+                    "condition was fixed before the run and stays as written.")
+
+
+def glib_starts(tmp_path, repo, python):
+    """Make the entry for `repo` and a stand-in for Python at `python` that writes down the folder it started in and
+    the arguments it was given; start the entry with `gio launch`; give back what the stand-in saw."""
+    seen = tmp_path / "seen.txt"
     (repo / "panel" / "assets").mkdir(parents=True)
-    python.parent.mkdir()
+    python.parent.mkdir(parents=True, exist_ok=True)
     python.write_text(f"#!/bin/sh\n{{ pwd; for a in \"$@\"; do printf '%s\\n' \"$a\"; done; }} > '{seen}.part'\nmv '{seen}.part' '{seen}'\n")
     python.chmod(0o755)
     entry = control.install_linux_entry(repo, tmp_path / "apps", python=python)
@@ -290,7 +296,26 @@ def test_glib_starts_the_panel_from_the_entry_whatever_the_folders_are_called(tm
         if seen.exists():
             break
         time.sleep(0.1)
-    assert seen.read_text().splitlines() == [str(repo), str(repo / "panel" / "world_engine_panel.py")]
+    return seen.read_text().splitlines()
+
+
+@pytest.mark.skipif(not shutil.which("gio"), reason="gio (GLib's own reader of desktop entries) is not installed")
+@pytest.mark.parametrize("name", [pytest.param(n, marks=pytest.mark.xfail(strict=True, raises=AssertionError, reason=GLIB_AND_PERCENT))
+                                  if "%" in n else n for n in AWKWARD])
+def test_glib_starts_the_panel_from_the_entry_whatever_the_folders_are_called(tmp_path, name):
+    """`gio launch` starts a desktop entry with GLib's code, which GNOME Shell starts applications with [INFERRED: both
+    use GDesktopAppInfo]. A stand-in for Python writes down the arguments it was given and the folder it started in.
+    The Python and the engine's folder both stand in a folder of the awkward name."""
+    repo, python = tmp_path / name / "world-engine", tmp_path / name / "bin" / "python3"
+    assert glib_starts(tmp_path, repo, python) == [str(repo), str(repo / "panel" / "world_engine_panel.py")]
+
+
+@pytest.mark.skipif(not shutil.which("gio"), reason="gio (GLib's own reader of desktop entries) is not installed")
+def test_glib_starts_the_panel_of_a_folder_with_a_percent_sign_when_python_stands_elsewhere(tmp_path):
+    """Beside the expected failure above: the percent sign in the engine's folder alone is carried through, since that
+    folder is an argument and not the program. [Found, then kept: written on 2026-12-06 after the failure was seen.]"""
+    repo, python = tmp_path / "per%cent 100%f" / "world-engine", tmp_path / "bin" / "python3"
+    assert glib_starts(tmp_path, repo, python) == [str(repo), str(repo / "panel" / "world_engine_panel.py")]
 
 
 @pytest.mark.skipif(not shutil.which("desktop-file-validate"), reason="desktop-file-validate (desktop-file-utils) is not installed")
