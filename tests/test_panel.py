@@ -686,9 +686,12 @@ def test_the_mac_apps_script_finds_the_panel_and_passes_its_arguments(tmp_path):
     assert r.returncode == 0 and "--self-test" in r.stdout
 
 
+@pytest.mark.skipif(sys.platform == "win32", reason="the lines are compared as POSIX paths; on Windows the entry means nothing")
 def test_the_linux_entry_names_the_panel_its_icon_and_its_folder(tmp_path):
     """The desktop entry file of Ubuntu (and of other desktops that follow freedesktop.org). Written and committed before
-    install_linux_entry existed; tests/test_linux_install.py holds the rest."""
+    install_linux_entry existed; tests/test_linux_install.py holds the rest. Changed afterwards in one thing: it is
+    skipped on Windows, where it failed in the workflow's run 47632315081 because it writes the paths it expects with
+    forward slashes, while the entry made on Windows holds that system's paths (the test's fault, not the entry's)."""
     entry = control.install_linux_entry(ROOT, tmp_path, python="/usr/bin/python3.12")
     assert entry == tmp_path / "world-engine.desktop" and control.ENTRY_NAME == "world-engine.desktop"
     lines = entry.read_text(encoding="utf-8").splitlines()
