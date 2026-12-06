@@ -2,9 +2,12 @@
 
 **To install, open, close, upgrade or delete it on macOS, Windows or Ubuntu, step by step: [docs/RUNNING.md](docs/RUNNING.md).**
 On Windows and macOS a window, the control panel, does it with buttons and shows whether the engine is running
-(docs/RUNNING.md, "The control panel"). On a Mac, double-click `Install World Engine.command` in the `world-engine`
-folder once: it makes the app World Engine, with its icon, in `~/Applications`, puts it in the Dock if you agree and
-opens it; from then on it opens like any app.
+(docs/RUNNING.md, "The control panel"). On a Mac, the install of docs/RUNNING.md, section 1, ends with
+`"./Install World Engine.command" --yes`, which makes the app World Engine, with its icon, in `~/Applications`, puts it
+in the Dock and opens it; from then on it opens like any app. Double-clicking that file in the `world-engine` folder
+does the same and asks before it changes the Dock. On Windows the install ends with `.\scripts\panel.cmd
+-InstallShortcut`, which puts World Engine on the Desktop and in the Start menu; pinning it to the taskbar is left to
+you, since Windows lets no program pin itself. On Ubuntu no icon is made.
 
 A generator for a planet's geography, natural systems and climate, in which every feature follows
 from a stated physical cause. The design is in the design document "World engine design: physical
@@ -44,6 +47,10 @@ You need Python 3.13, a 64-bit system and an internet connection for the first r
 | Ubuntu 22.04, 24.04 and 26.04 | `sudo add-apt-repository ppa:deadsnakes/ppa`, `sudo apt update`, then the line above | `scripts/run.sh` |
 | Windows 10 and 11 | `winget install Python.Python.3.13`, or the 64-bit installer from python.org; then open a new terminal | `scripts\run.cmd`, or double-click `run.cmd` in the `scripts` folder |
 | macOS on an Intel processor | not possible: see below | Docker, below |
+
+For an icon to click in place of the command of the last column, see docs/RUNNING.md, section 1: on a Mac its last
+line makes the app World Engine and puts it in the Dock, on Windows it makes a shortcut on the Desktop and in the Start
+menu. On a Mac this also needs `brew install python-tk@3.13`, for the window of the app.
 
 Python 3.13 is in the official archive of Ubuntu 25.04 and 25.10 only; 24.04 has 3.12 and 26.04 has 3.14, and
 the deadsnakes archive provides 3.13 for 22.04, 24.04 and 26.04 [DOCUMENTED: Launchpad, the publishing history of
@@ -357,7 +364,8 @@ refuses an option it does not know.
     trials/               the two trials of build step 1 and their results
     tools/                development tools
     scripts/              the launchers (run.sh; run.ps1 and run.cmd for Windows) and what the container runs
-    Install World Engine.command   on a Mac, double-click: makes the app World Engine, in the Dock if you agree
+    Install World Engine.command   on a Mac, the last step of the install: makes the app World Engine and puts it in
+                          the Dock (it asks first, unless run with --yes)
     Dockerfile, compose.yaml   the engine in a container
     .github/workflows/    local-run.yml: the launchers, the tests and the server on Linux, macOS and Windows, and Docker
     docs/BUILD_NOTES.md   the state of the build

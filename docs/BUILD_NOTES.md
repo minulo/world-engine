@@ -4381,3 +4381,46 @@ Finder, so that no Terminal command is needed.
 - Not checked: that the Dock shows the entry on a person's Mac, and what Gatekeeper does with the file downloaded in a
   ZIP file [UNVERIFIED, both; docs/RUNNING.md, "The control panel"].
 
+
+## 37. The install that the guide describes ends with the icon (2026-12-06)
+
+The owner asked that the setup of the documentation make the icon in the Dock, on a Mac at least. The installer of
+section 36 did that already; the guide did not lead to it. Nothing but texts and one test changed.
+
+- What was wrong in `docs/RUNNING.md`. Section 1, "Install", ended for every system at `git checkout`, so that a
+  person who followed it had no app and no icon; the installer stood only under "The control panel". The branch that
+  section 1 named, `claude/quirky-newton-a5zchs`, does not hold `Install World Engine.command` at all [MEASURED on
+  2026-12-06: `git ls-tree` of that branch at 79ec718 lists no such file; `claude/quirky-newton-a5zchs-realm` at
+  b3efc5b does]. The Homebrew line installed no tkinter, which the app's window needs.
+- What the guide says now. macOS: `brew install python@3.13 python-tk@3.13 git`, the clone, the checkout of
+  `claude/quirky-newton-a5zchs-realm`, then `"./Install World Engine.command" --yes`, which makes the app, puts it in
+  the Dock without asking and opens it. Windows: the same checkout, then `.\scripts\panel.cmd -InstallShortcut` (the
+  Desktop and the Start menu). Ubuntu: said plainly that no icon is made. Sections 2 and 3 now begin with the icon:
+  click it, press Start, then Open in browser; Stop in the panel. All five `git checkout` lines name the newest branch,
+  since the guide describes that branch's engine. The README's head, its table of systems and its layout say the same.
+- Checked: `tests/test_mac_install.py` has an eighth test, which reads the macOS commands out of the guide and runs
+  the installer as their last line does, with the stand-ins of section 36: `--yes` asks nothing, makes the app in the
+  Applications folder of the home folder, writes one Dock entry, restarts the Dock and opens the app [MEASURED on
+  Linux, 2026-12-06, Python 3.13.18; found, then kept]. Off a Mac the panel makes the app only in a named folder, so
+  the test names the folder that a Mac takes by itself.
+- Homebrew: that its Python comes without tkinter and that `python-tk@3.13` adds it was in the guide already; a search
+  on 2026-12-06 found the formula's page (formulae.brew.sh/formula/python-tk@3.13) and summarised it as depending on
+  `python@3.13` [DOCUMENTED through a search's summary only; the page itself could not be opened from the build
+  environment].
+- Windows and the taskbar. A program cannot pin itself: the interface for it (`TaskbarManager.RequestPinCurrentAppAsync`)
+  shows a dialog that the user must confirm, and from a desktop program it needs a feature that Microsoft unlocks
+  [DOCUMENTED: Microsoft Learn, "Pin your app to the taskbar" and "Taskbar pinning sample"; through a search's summary
+  on 2026-12-06, the pages could not be opened]. So the guide gives the step by hand. That the Start menu offers
+  "Pin to taskbar" for this shortcut, which points to `pythonw.exe`, was not tried [UNVERIFIED].
+- The Dock entry, beside another tool's. dockutil (github.com/kcrawford/dockutil, branch main, `Sources/DockUtil/
+  Dock.swift`, read through a page reader on 2026-12-06) writes for an app `tile-data` with `file-data`
+  (`_CFURLString` a plain path, `_CFURLStringType` 0), `file-label` and `file-type` 41, and beside it `GUID` and
+  `tile-type` "file-tile"; a comment in its `DockTile.swift` shows the Dock's own entries as a `file://` address of
+  type 15 [DOCUMENTED]. The installer writes `file-data` alone, in the Dock's form, and no `tile-type`, `GUID` or
+  label. Whether the Dock takes the shorter entry and fills in the rest is what nobody has seen [UNVERIFIED, as in
+  section 36]. If the icon does not appear on the owner's Mac, the first thing to try is to add `tile-type` and
+  `file-label` as dockutil does. The installer was not changed here, because no Mac was there to show the difference.
+- Not done: an icon on Ubuntu. It needs new code (a desktop entry file and an entry in the list of favourites of the
+  Ubuntu Dock) and a desktop to see it on.
+- Not run: the whole suite. Run on this commit: `tests/test_mac_install.py`, `tests/test_panel.py` and
+  `tests/test_tools.py`.

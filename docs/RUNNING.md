@@ -9,14 +9,16 @@ in the README, under "Run it on your computer".
 
 | Your computer | Use |
 |---|---|
-| macOS on Apple silicon (M1 and later) | the launcher, `scripts/run.sh` |
-| Ubuntu (or another Linux) | the launcher, `scripts/run.sh` |
-| Windows 10 or 11 | the launcher, `scripts\run.cmd` |
+| macOS on Apple silicon (M1 and later) | the app World Engine in the Dock, which the install of section 1 makes; or the launcher, `scripts/run.sh` |
+| Ubuntu (or another Linux) | the launcher, `scripts/run.sh` (no icon is made there) |
+| Windows 10 or 11 | the shortcut World Engine on the Desktop and in the Start menu, which the install of section 1 makes; or the launcher, `scripts\run.cmd` |
 | macOS on an Intel processor | Docker: the engine's pinned packages cannot be installed there |
 | Any of these, if you prefer containers | Docker |
 
-Until the work on the branch `claude/quirky-newton-a5zchs` is merged, `main` has no launcher: the install below
-switches to that branch. Once it is merged, leave out the `git checkout` line.
+Until the branches of this work are merged, `main` has no launcher, and the Mac installer `Install World Engine.command`
+is only on the newest of them, `claude/quirky-newton-a5zchs-realm` (the branch `claude/quirky-newton-a5zchs`, which this
+page named before, does not hold it): the install below switches to that branch. Once it is merged, leave out the
+`git checkout` line.
 
 ## The control panel
 
@@ -32,8 +34,8 @@ Python does not: add it with `brew install python-tk@3.13`.
 
 | System | The first time, in the `world-engine` folder | From then on |
 |---|---|---|
-| Windows | `.\scripts\panel.cmd` in PowerShell, or double-click `panel.cmd` in the `scripts` folder. Then press **Install shortcut** (or run `.\scripts\panel.cmd -InstallShortcut`) | "World Engine" on the Desktop or in the Start menu |
-| macOS | Double-click `Install World Engine.command` in the Finder. It opens a Terminal window, finds a Python with tkinter (and offers to install one with Homebrew, or opens python.org's page), makes the app, asks whether to put it in the Dock, and opens it. Or: `scripts/panel.command` in Terminal, then press **Install app** (or run `scripts/panel.command --install-app`) | "World Engine" in the Dock, in the Applications folder of your home folder (`~/Applications`), or from Spotlight |
+| Windows | The install of section 1 ends with it: `.\scripts\panel.cmd -InstallShortcut`. Or: `.\scripts\panel.cmd` in PowerShell, or double-click `panel.cmd` in the `scripts` folder, then press **Install shortcut** | "World Engine" on the Desktop or in the Start menu |
+| macOS | The install of section 1 ends with it: `"./Install World Engine.command" --yes` in Terminal. Or: double-click `Install World Engine.command` in the Finder. It opens a Terminal window, finds a Python with tkinter (and offers to install one with Homebrew, or opens python.org's page), makes the app, asks whether to put it in the Dock, and opens it. Or: `scripts/panel.command` in Terminal, then press **Install app** (or run `scripts/panel.command --install-app`) | "World Engine" in the Dock, in the Applications folder of your home folder (`~/Applications`), or from Spotlight |
 
 The shortcut and the app open the panel of the folder they were made from. If you move the folder, open the panel from
 the folder's new place and install them again (on a Mac: double-click `Install World Engine.command` again; it makes
@@ -159,14 +161,33 @@ the default world, which takes a few minutes.
 
 ### macOS (Apple silicon)
 
-Needs [Homebrew](https://brew.sh); the installer from python.org works as well.
+Needs [Homebrew](https://brew.sh). `python-tk@3.13` is tkinter, the part of Python that draws the app's window;
+Homebrew's Python comes without it.
 
 ```
-brew install python@3.13 git
+brew install python@3.13 python-tk@3.13 git
 git clone https://github.com/minulo/world-engine.git
 cd world-engine
-git checkout claude/quirky-newton-a5zchs
+git checkout claude/quirky-newton-a5zchs-realm
+"./Install World Engine.command" --yes
 ```
+
+The last line is the installer, and it is the step that makes the icon. It makes the app World Engine, with its icon, in
+the Applications folder of your home folder (`~/Applications`), puts the app in the Dock, and opens it. For the Dock it
+adds one entry to the Dock's own list of apps and restarts the Dock, which vanishes for a moment; World Engine then
+stands last among the apps [INFERRED: the entry is added at the end of the list]. Run again, it makes the app afresh
+and leaves the Dock alone if World Engine is there already. `--yes` answers yes to each of the installer's questions, of
+which the Dock is one; without it the installer asks first, and `--no-dock` leaves the Dock as it is. Double-clicking
+`Install World Engine.command` in the Finder does the same as the line without `--yes`: press Return at
+"Put World Engine in the Dock? [Y/n]".
+
+In the window that opens, press **Start** (section 2). From then on, click World Engine in the Dock.
+
+Nobody has seen yet that the icon appears in a person's Dock [UNVERIFIED; "The control panel", above, says what was
+checked]. If it is not there after the install, drag World Engine from `~/Applications` to the Dock.
+
+Without Homebrew: install Python 3.13 from [python.org](https://www.python.org/downloads/macos/), whose installer
+includes tkinter, and Git with Apple's command line tools (`xcode-select --install`); then run the last four lines.
 
 ### Ubuntu 25.04 or 25.10
 
@@ -175,7 +196,7 @@ sudo apt update
 sudo apt install -y git python3.13 python3.13-venv
 git clone https://github.com/minulo/world-engine.git
 cd world-engine
-git checkout claude/quirky-newton-a5zchs
+git checkout claude/quirky-newton-a5zchs-realm
 ```
 
 ### Ubuntu 22.04, 24.04 or 26.04
@@ -190,8 +211,11 @@ sudo apt update
 sudo apt install -y python3.13 python3.13-venv
 git clone https://github.com/minulo/world-engine.git
 cd world-engine
-git checkout claude/quirky-newton-a5zchs
+git checkout claude/quirky-newton-a5zchs-realm
 ```
+
+On Ubuntu, any release, the install ends here and makes no icon: the panel makes shortcuts on Windows and macOS only.
+Open the engine with `scripts/run.sh` (section 2).
 
 ### Windows 10 or 11 (PowerShell)
 
@@ -205,8 +229,20 @@ Close PowerShell and open a new window, so that it finds Python and Git. Then:
 ```
 git clone https://github.com/minulo/world-engine.git
 cd world-engine
-git checkout claude/quirky-newton-a5zchs
+git checkout claude/quirky-newton-a5zchs-realm
+.\scripts\panel.cmd -InstallShortcut
 ```
+
+The last line puts World Engine, with its icon, on the Desktop and in the Start menu's list of programs; it prints the
+two files it made. Open it from there (section 2).
+
+Windows has no Dock; what comes nearest is the taskbar, the strip of icons along the bottom of the screen. The install
+does not pin World Engine there, because Windows gives a program no way to pin itself without you: the one programming
+interface for it shows a dialog that you must confirm, and for a desktop program Microsoft must first unlock it
+[DOCUMENTED: Microsoft Learn, "Pin your app to the taskbar" and its "Taskbar pinning sample"; seen through a search on
+2026-12-06, not read in full]. To pin it yourself, open the Start menu, find World Engine, right-click it and choose
+**Pin to taskbar** [UNVERIFIED for this shortcut: the step is Windows's usual one, from a search's summary; nobody
+tried it with World Engine].
 
 Clone into a folder that OneDrive does not keep in step (Documents and Desktop often are), and keep the folder's path
 short (under about 120 characters).
@@ -218,7 +254,7 @@ Install Docker Desktop (macOS, Windows) or Docker Engine (Linux), then:
 ```
 git clone https://github.com/minulo/world-engine.git
 cd world-engine
-git checkout claude/quirky-newton-a5zchs
+git checkout claude/quirky-newton-a5zchs-realm
 docker compose build
 ```
 
@@ -227,7 +263,18 @@ password, or sign in first with `gh auth login` (GitHub's command-line tool).
 
 ## 2. Open the app
 
-In the `world-engine` folder:
+With the icon that the install of section 1 made:
+
+| System | How |
+|---|---|
+| macOS | click World Engine in the Dock (or open it from `~/Applications`, or from Spotlight) |
+| Windows | double-click World Engine on the Desktop, or choose it in the Start menu |
+
+This opens the control panel, not the browser. Press **Start**; the light turns green when the engine answers, and
+**Open in browser** then opens the viewer. The first time, Start makes `.venv`, installs the packages and builds
+`worlds/first.zarr`, and the light shows Installing and Building the world meanwhile ("The control panel", above).
+
+Or with a command, in the `world-engine` folder:
 
 | System | Command |
 |---|---|
@@ -260,6 +307,7 @@ scripts/run.sh --check                      # install, build, check that it serv
 
 | How you opened it | How to close it |
 |---|---|
+| World Engine from the Dock, the Desktop or the Start menu (the panel) | press **Stop** in the panel. Closing the panel's window alone asks whether to keep the engine running or to stop it and quit |
 | `scripts/run.sh`, or `.\scripts\run.cmd` in PowerShell | press **Ctrl+C** in that terminal |
 | `run.cmd` by double-click | press **Ctrl+C** in its window (answer `Y` if cmd asks "Terminate batch job"), or close the window |
 | `docker compose up` | press **Ctrl+C**, or run `docker compose down` from another terminal in the folder |
