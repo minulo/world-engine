@@ -129,7 +129,7 @@ def test_it_offers_apples_tools_where_git_is_missing(mac):
 
 def test_elsewhere_than_on_a_mac_it_says_what_to_run_instead(mac):
     code, said, calls = mac(STUB_SYSTEM="Linux")
-    assert code == 2 and "for macOS" in said and "panel.cmd" in said
+    assert code == 2 and "for macOS" in said and "panel.cmd" in said and "scripts/panel.command --install-app" in said
 
 
 def test_the_panel_launcher_names_its_python_for_the_installer(mac):
