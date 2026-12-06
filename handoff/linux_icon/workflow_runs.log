@@ -1,0 +1,41 @@
+== job log ubuntu-120e3da (lines kept: the image, the tests' count, the self-test, the icon's steps)
+2026-12-06T09:17:30.1225648Z Image: ubuntu-26.04
+2026-12-06T09:18:37.7464417Z libglib2.0-bin is already the newest version (2.88.0-1ubuntu0.1).
+2026-12-06T09:18:39.0799243Z Setting up desktop-file-utils (0.28-1build1) ...
+2026-12-06T09:18:39.1106327Z Setting up gnome-shell-common (50.1-0ubuntu1.5) ...
+2026-12-06T09:22:02.7375717Z 1072 passed, 121 skipped, 1 xfailed in 201.30s (0:03:21)
+2026-12-06T09:22:08.4591078Z self-test passed: 9 states shown, Tk 8.6.17, theme clam
+2026-12-06T09:22:11.9757506Z made /home/runner/work/_temp/apps/world-engine.desktop
+2026-12-06T09:22:12.0906367Z made /home/runner/work/_temp/home/.local/share/applications/world-engine.desktop
+2026-12-06T09:22:12.1007317Z World Engine is in the Dock.
+2026-12-06T09:22:12.1180362Z ['org.gnome.Epiphany.desktop', 'org.gnome.Calendar.desktop', 'org.gnome.Nautilus.desktop', 'org.gnome.Software.desktop', 'org.gnome.TextEditor.desktop', 'org.gnome.Calculator.desktop', 'world-engine.desktop']
+2026-12-06T09:22:12.2003308Z made /home/runner/work/_temp/home/.local/share/applications/world-engine.desktop
+2026-12-06T09:22:12.2038017Z World Engine is in the Dock already.
+== job log ubuntu-8b83e7c (lines kept: the image, the tests' count, the self-test, the icon's steps)
+2026-12-06T09:39:10.0519310Z Image: ubuntu-26.04
+2026-12-06T09:40:52.4175760Z libglib2.0-bin is already the newest version (2.88.0-1ubuntu0.1).
+2026-12-06T09:40:58.6324253Z Setting up desktop-file-utils (0.28-1build1) ...
+2026-12-06T09:40:58.6713309Z Setting up gnome-shell-common (50.1-0ubuntu1.5) ...
+2026-12-06T09:45:17.1383048Z 1072 passed, 121 skipped, 1 xfailed in 251.86s (0:04:11)
+2026-12-06T09:45:22.6427015Z self-test passed: 9 states shown, Tk 8.6.17, theme clam
+2026-12-06T09:45:26.4174966Z made /home/runner/work/_temp/apps/world-engine.desktop
+2026-12-06T09:45:26.5350907Z made /home/runner/work/_temp/home/.local/share/applications/world-engine.desktop
+2026-12-06T09:45:26.5426751Z World Engine is in the Dock.
+2026-12-06T09:45:26.5591316Z ['org.gnome.Epiphany.desktop', 'org.gnome.Calendar.desktop', 'org.gnome.Nautilus.desktop', 'org.gnome.Software.desktop', 'org.gnome.TextEditor.desktop', 'org.gnome.Calculator.desktop', 'world-engine.desktop']
+2026-12-06T09:45:26.6493881Z made /home/runner/work/_temp/home/.local/share/applications/world-engine.desktop
+2026-12-06T09:45:26.6525947Z World Engine is in the Dock already.
+== job log windows-8b83e7c (lines kept: the image, the tests' count, the self-test, the icon's steps)
+2026-12-06T09:39:09.0395382Z Image: windows-2025-vs2026
+2026-12-06T09:51:53.7598665Z 1017 passed, 177 skipped in 625.87s (0:10:25)
+2026-12-06T09:51:59.6649684Z self-test passed: 9 states shown, Tk 8.6.15, theme vista
+== job log macos-8b83e7c (lines kept: the image, the tests' count, the self-test, the icon's steps)
+2026-12-06T09:39:09.4955960Z Image: macos-26-arm64
+2026-12-06T09:52:30.3905840Z 1029 passed, 165 skipped in 643.16s (0:10:43)
+2026-12-06T09:53:13.0464290Z self-test passed: 9 states shown, Tk 8.6.18, theme aqua
+2026-12-06T09:54:30.6177750Z made /Users/runner/work/_temp/apps/World Engine.app
+2026-12-06T09:54:31.0386690Z This makes an app called World Engine in your Applications folder and, if you agree, puts it in the Dock.
+2026-12-06T09:54:31.4344800Z This makes an app called World Engine in your Applications folder and, if you agree, puts it in the Dock.
+2026-12-06T09:54:31.8449270Z World Engine is in the Dock.
+2026-12-06T09:54:31.8909540Z This makes an app called World Engine in your Applications folder and, if you agree, puts it in the Dock.
+2026-12-06T09:54:32.3645190Z World Engine is in the Dock already.
+2026-12-06T09:54:53.4178070Z self-test passed: 9 states shown, Tk 8.6.18, theme aqua

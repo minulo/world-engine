@@ -4568,6 +4568,40 @@ and is skipped where the schema is not installed. On commit 120e3da, with Python
 `tests/test_mac_install.py` 8 passed, `tests/test_tools.py` 52 passed, `tests/test_linux_install.py` 44 passed and 1
 expected failure (the percent sign).
 
+**The whole suite, the refusal audit and the workflow**, added after the commits above [all MEASURED on 2026-12-06;
+the logs are in `handoff/linux_icon/`].
+
+- The whole suite on commit 120e3da, in the same container with Python 3.13.18 (`PYTHONPATH=src python3 -m pytest -o
+  addopts= -q -rxs -p no:cacheprovider`): 1194 passed, 2 skipped, 38 expected failures, exit code 0, in 1,353 s
+  (`suite.log`). Of the 38, 37 are the conditions of `tests/test_earth.py` that failed before this work, and one is
+  the percent sign. The two skipped are of `tests/test_panel.py` (Windows shortcuts; no screen).
+- `tools/refusal_audit.py` on commit 120e3da returned 1: 286 of 287 refusals held, and no test reached
+  `library/operators.py:236`, "zonal_means_of_groups takes one value per cell; got shape ..." (`refusal_audit.log`).
+  The work on the icon changed nothing under `src/` (`git diff 7af2486 120e3da -- src/` is empty) and no test but
+  those of the panel, and no test of 7af2486 holds those words (`git grep "one value per cell" 7af2486 -- tests`
+  finds five lines, none of this refusal). So the audit did not pass before this work either [INFERRED from those
+  three measurements: the audit itself was not run on 7af2486]. The refusal came with commit 4dfea2f (2026-11-09).
+  It has a test now, `test_the_band_means_of_all_groups_take_one_value_per_cell` in `tests/test_refusals.py` (commit
+  0dedf1e; found, then kept). On commit 0dedf1e the audit returns 0: 287 of 287 held (`refusal_audit_2.log`, 29
+  minutes).
+- The four named files and `tests/test_refusals.py` once more on commit 0dedf1e: 43 passed and 2 skipped; 8 passed;
+  52 passed; 44 passed and 1 expected failure; 66 passed (`tests_0dedf1e.log`). The whole suite was not run again on
+  0dedf1e; it differs from 120e3da by these notes and logs, by a mark that skips one test on Windows, and by the one
+  new test of a refusal.
+- The workflow `local-run.yml`, run 47632315081 on commit 120e3da: the jobs on ubuntu-latest, macos-latest,
+  macos-15-intel and Docker succeeded; the job on windows-latest failed in one test,
+  `test_the_linux_entry_names_the_panel_its_icon_and_its_folder`, which compared the entry's lines with paths joined
+  by "/" where Windows joins the folder by "\". The entry is never made on Windows by the panel, so the test is
+  skipped there (commit 8b83e7c) and the code is unchanged. Run 47634242789 on commit 8b83e7c: every job succeeded
+  (windows-latest 1017 passed and 177 skipped; ubuntu-latest 1072 passed, 121 skipped, 1 expected failure;
+  macos-latest 1029 passed and 165 skipped) (`workflow_runs.log`: the lines kept of the jobs' logs).
+- What the Ubuntu job adds to the measurements above: its machine was the image ubuntu-26.04, with GLib 2.88.0,
+  desktop-file-utils 0.28 and the schema of gnome-shell-common 50.1. There `desktop-file-validate` accepted the
+  entry, the real `gsettings` (writing to a file of the runner, GLib's keyfile backend) ended the list with
+  `'world-engine.desktop'`, the second run said "World Engine is in the Dock already.", and the test of the percent
+  sign failed as expected, so GLib 2.88.0 refuses such an entry as 2.80.0 does. No GNOME Shell ran on that machine:
+  that the Dock of Ubuntu 26.04 shows the icon is [UNVERIFIED].
+
 **Decisions made here that the owner may want otherwise.**
 
 - The button's name on Linux, "Install icon".
@@ -4584,6 +4618,8 @@ expected failure (the percent sign).
   --is-ancestor b3efc5b 120e3da`].
 - The workflow's self-test of the window on Linux is no longer allowed to fail: it passed on ubuntu-latest in run
   47628206808 (commit 7af2486) [MEASURED: the run's list of steps].
+- A test was added for a refusal of the engine that has nothing to do with the icon (`zonal_means_of_groups`), because
+  the task asked that the refusal audit pass and it did not.
 
 **Not seen, not done.**
 
@@ -4591,7 +4627,9 @@ expected failure (the percent sign).
   started by the login screen (GDM), Wayland with a graphics card. The Shell above had no screen and ran as root in a
   container [UNVERIFIED on a desktop, all of it].
 - Ubuntu 22.04, 25.04, 25.10 and 26.04, and their versions of GNOME Shell and of the Ubuntu Dock, were not run
-  [UNVERIFIED]. The key `favorite-apps` and the way the Shell reads it were read for GNOME Shell 46 alone.
+  [UNVERIFIED]. The key `favorite-apps` and the way the Shell reads it were read for GNOME Shell 46 alone. On 26.04
+  the workflow's runner showed only that the schema of GNOME Shell 50.1 still has the key and that `gsettings` writes
+  it, as said above.
 - A desktop other than GNOME (KDE, Xfce, and the rest): that the entry appears in their lists of applications is
   [INFERRED], not tried. The sentence the install prints there was tested with stand-ins only.
 - A person's list of favourites changed by hand, by an administrator's lock on the key, or over SSH: the first two

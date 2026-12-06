@@ -1,0 +1,25 @@
+commit: 0dedf1e   Python 3.13.18   date: 2026-12-06T10:19:51Z
+command: PYTHONPATH=src python3 -m pytest -o addopts= -q -rxs -p no:cacheprovider tests/test_panel.py
+=========================== short test summary info ============================
+SKIPPED [1] tests/test_panel.py:748: Windows shortcuts
+SKIPPED [1] tests/test_panel.py:815: no screen
+43 passed, 2 skipped in 13.05s
+exit code: 0
+command: PYTHONPATH=src python3 -m pytest -o addopts= -q -rxs -p no:cacheprovider tests/test_mac_install.py
+........                                                                 [100%]
+8 passed in 1.04s
+exit code: 0
+command: PYTHONPATH=src python3 -m pytest -o addopts= -q -rxs -p no:cacheprovider tests/test_tools.py
+....................................................                     [100%]
+52 passed in 7.04s
+exit code: 0
+command: PYTHONPATH=src python3 -m pytest -o addopts= -q -rxs -p no:cacheprovider tests/test_linux_install.py
+.............................x...............                            [100%]
+=========================== short test summary info ============================
+XFAIL tests/test_linux_install.py::test_glib_starts_the_panel_from_the_entry_whatever_the_folders_are_called[per%cent 100%f] - [MEASURED on 2026-12-06, GLib 2.80.0 of Ubuntu 24.04] gio launch: "Unable
+44 passed, 1 xfailed in 3.63s
+exit code: 0
+command: PYTHONPATH=src python3 -m pytest -o addopts= -q -rxs -p no:cacheprovider tests/test_refusals.py
+..................................................................       [100%]
+66 passed in 5.23s
+exit code: 0
