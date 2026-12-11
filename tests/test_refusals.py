@@ -18,7 +18,7 @@ from worldengine import console, draws, store
 from worldengine import interventions as iv
 from worldengine.engine import Engine, EngineError
 from worldengine.fields import Registry
-from worldengine.library import drainage as dr
+from worldengine.library import drainage as dr, operators as op
 from worldengine.mesh import LEVEL_MAX, get_mesh
 from worldengine.params import ParameterError, Parameters, validate
 from worldengine.process import ContractError, Process
@@ -336,3 +336,13 @@ def test_a_world_store_is_never_written_over(tmp_path):
 def test_an_option_that_is_no_number_is_refused_in_words():
     with pytest.raises(argparse.ArgumentTypeError, match="'much' is not a number"):
         console.number_between(0.0, 1.0)("much")
+
+
+def test_the_band_means_of_all_groups_take_one_value_per_cell():
+    """[Found, then kept: written with the result in view.] tools/refusal_audit.py, run on commit 120e3da on
+    2026-12-06, found that no test reached this refusal (286 of 287 held; handoff/linux_icon/refusal_audit.log). It
+    came into library/operators.py with commit 4dfea2f, and the one test of the function, in tests/test_same_bits.py,
+    hands it fields of the right shape only."""
+    m = get_mesh(2)
+    with pytest.raises(ValueError, match=rf"zonal_means_of_groups takes one value per cell; got shape \({MONTHS}, {N}\)"):
+        op.zonal_means_of_groups(m, np.zeros((MONTHS, N)), 10.0, np.zeros(N, dtype=np.int64), 1)

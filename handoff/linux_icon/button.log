@@ -1,0 +1,18 @@
+date: 2026-12-06T09:15:21Z   commit: 120e3da   command: xvfb-run -a python3.12 handoff/linux_icon/button.py
+Python 3.12.3, Tk 8.6.14
+the button reads 'Install icon'; disabled: False
+pressed; the Dock's question answered no:
+  asked [Install icon]: Put World Engine in the Dock?
+  shown [Install icon]: Made: / WORK/home/.local/share/applications/world-engine.desktop /  / Open World Engine from there from now on. /  / The Dock is left as it is.
+  the list: ['firefox_firefox.desktop', 'org.gnome.Nautilus.desktop']
+  calls: gsettings get org.gnome.shell favorite-apps
+pressed again; answered yes:
+  asked [Install icon]: Put World Engine in the Dock?
+  shown [Install icon]: Made: / WORK/home/.local/share/applications/world-engine.desktop /  / Open World Engine from there from now on. /  / World Engine is in the Dock.
+  the list: ['firefox_firefox.desktop', 'org.gnome.Nautilus.desktop', 'world-engine.desktop']
+  calls: gsettings get org.gnome.shell favorite-apps; gsettings set org.gnome.shell favorite-apps ['firefox_firefox.desktop', 'org.gnome.Nautilus.desktop', 'world-engine.desktop']; gsettings get org.gnome.shell favorite-apps
+pressed a third time (nothing to ask):
+  shown [Install icon]: Made: / WORK/home/.local/share/applications/world-engine.desktop /  / Open World Engine from there from now on. /  / World Engine is in the Dock already.
+  the list: ['firefox_firefox.desktop', 'org.gnome.Nautilus.desktop', 'world-engine.desktop']
+  calls: gsettings get org.gnome.shell favorite-apps
+the entry exists: True; it is the panel's own for this folder: True

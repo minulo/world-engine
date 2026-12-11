@@ -686,6 +686,65 @@ def test_the_mac_apps_script_finds_the_panel_and_passes_its_arguments(tmp_path):
     assert r.returncode == 0 and "--self-test" in r.stdout
 
 
+@pytest.mark.skipif(sys.platform == "win32", reason="the lines are compared as POSIX paths; on Windows the entry means nothing")
+def test_the_linux_entry_names_the_panel_its_icon_and_its_folder(tmp_path):
+    """The desktop entry file of Ubuntu (and of other desktops that follow freedesktop.org). Written and committed before
+    install_linux_entry existed; tests/test_linux_install.py holds the rest. Changed afterwards in one thing: it is
+    skipped on Windows, where it failed in the workflow's run 47632315081 because it writes the paths it expects with
+    forward slashes, while the entry made on Windows holds that system's paths (the test's fault, not the entry's)."""
+    entry = control.install_linux_entry(ROOT, tmp_path, python="/usr/bin/python3.12")
+    assert entry == tmp_path / "world-engine.desktop" and control.ENTRY_NAME == "world-engine.desktop"
+    lines = entry.read_text(encoding="utf-8").splitlines()
+    assert [x for x in lines if not x.startswith("#")][0] == "[Desktop Entry]"
+    root = str(ROOT.resolve())
+    for line in ("Type=Application", "Name=World Engine", "Terminal=false", f"Icon={root}/panel/assets/world-engine.png",
+                 f"X-World-Engine-Repo={root}"):
+        assert line in lines, line
+    exec_ = [x for x in lines if x.startswith("Exec=")]
+    assert len(exec_) == 1 and exec_[0].startswith("Exec=/usr/bin/python3.12 ") and "panel/world_engine_panel.py" in exec_[0]
+    assert control.entry_repo(entry) == root
+    control.install_linux_entry(ROOT, tmp_path)                              # made again over its own
+    assert control.entry_repo(entry) == root and not list(tmp_path.glob("*.part"))
+    foreign = tmp_path / "other" / "world-engine.desktop"
+    foreign.parent.mkdir()
+    foreign.write_text("[Desktop Entry]\nType=Application\nName=Another\nExec=true\n")
+    with pytest.raises(control.ControlError, match="not made by this panel"):
+        control.install_linux_entry(ROOT, tmp_path / "other")
+    assert "Name=Another" in foreign.read_text() and control.entry_repo(foreign) is None
+
+
+def test_the_kind_of_icon_can_be_named_on_any_system(tmp_path):
+    """The Mac app and the Linux entry are plain files, which any system can write: the Mac installer names the app, so
+    that its tests run on Linux, where the panel by itself now makes the entry."""
+    repo = fake_repo(tmp_path)
+    shutil.copytree(PANEL / "assets", repo / "panel" / "assets")
+    c = control.Controller(repo)
+    assert c.install_shortcut(tmp_path / "a", kind="app") == [tmp_path / "a" / "World Engine.app"]
+    assert (tmp_path / "a" / "World Engine.app" / "Contents" / "Info.plist").is_file()
+    assert c.install_shortcut(tmp_path / "b", kind="entry") == [tmp_path / "b" / "world-engine.desktop"]
+    assert (tmp_path / "b" / "world-engine.desktop").is_file()
+    if sys.platform.startswith("linux"):                                     # by itself: the entry on Linux
+        assert c.install_shortcut(tmp_path / "c") == [tmp_path / "c" / "world-engine.desktop"]
+    assert set(c.settings["shortcuts"]) >= {str(tmp_path / "a" / "World Engine.app"), str(tmp_path / "b" / "world-engine.desktop")}
+
+
+def test_delete_removes_the_entry_of_this_folder_and_no_other_file(tmp_path, monkeypatch):
+    monkeypatch.delenv("WORLDENGINE_RUN_DIR", raising=False)
+    repo = fake_repo(tmp_path)
+    c = control.Controller(repo)
+    c.settings["port"] = free_port()
+    mine = c.install_shortcut(tmp_path / "apps", kind="entry")[0]
+    others = control.install_linux_entry(ROOT, tmp_path / "others")          # the entry of another folder's panel
+    plain = tmp_path / "plain" / "world-engine.desktop"                      # a file that no panel made
+    plain.parent.mkdir()
+    plain.write_text("[Desktop Entry]\nType=Application\nName=World Engine\nExec=true\n")
+    c.settings["shortcuts"] = [str(mine), str(others), str(plain)]
+    assert c.shortcut_paths() == [str(mine)]
+    assert [p for p, _ in c.delete_plan()[0] if p.suffix == ".desktop"] == [mine]
+    c.delete_everything()
+    assert not mine.exists() and others.exists() and plain.exists() and repo.is_dir()
+
+
 @pytest.mark.skipif(sys.platform != "win32", reason="Windows shortcuts")
 def test_the_windows_shortcut_is_made_in_the_folder_given(tmp_path):
     made = control.install_windows_shortcuts(ROOT, [tmp_path])

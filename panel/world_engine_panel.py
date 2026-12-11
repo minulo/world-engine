@@ -5,8 +5,11 @@ done by control.py, which the launchers of scripts/ do the rest for.
 
     python panel/world_engine_panel.py                    open the window (scripts/panel.cmd, scripts/panel.command)
     python panel/world_engine_panel.py --install-shortcut make "World Engine" on the Desktop and in the Start menu
-                                                          (Windows), or ~/Applications/World Engine.app (macOS)
+                                                          (Windows), or ~/Applications/World Engine.app (macOS), or
+                                                          the entry world-engine.desktop among your applications, and
+                                                          then, if you agree, in the Dock (Linux)
            [--dest FOLDER]                                ... in FOLDER instead
+           [--yes] [--no-dock]                            Linux: do not ask about the Dock; leave the Dock as it is
     python panel/world_engine_panel.py --self-test        open the window, show every state, close; exit code 0 if
                                                           all went well (for the workflow)
 """
@@ -37,7 +40,7 @@ TKINTER_MISSING = """This Python has no tkinter, which the World Engine panel ne
 
 LIGHTS = {STOPPED: "#8b959f", INSTALLING: "#e2a21b", BUILDING: "#e2a21b", STARTING: "#e2a21b", RUNNING: "#2fb34f",
           STOPPING: "#e2a21b", WORKING: "#e2a21b", ERROR: "#d63a30"}
-INSTALL_LABEL = "Install app" if control.ON_MAC else "Install shortcut"
+INSTALL_LABEL = "Install app" if control.ON_MAC else "Install shortcut" if control.ON_WINDOWS else "Install icon"
 HINTS = {"start": "Start the world engine: install it and build the world the first time, then serve it.",
          "stop": "Stop the world engine (also one started from a terminal with scripts/run.sh).",
          "browser": "Open the viewer in your browser.",
@@ -48,7 +51,8 @@ HINTS = {"start": "Start the world engine: install it and build the world the fi
          "delete": "Remove the environment, the worlds and the panel's files from this computer.",
          "folder": "Show the world-engine folder.",
          "install": ("Put World Engine in your Applications folder." if control.ON_MAC else
-                     "Put a World Engine shortcut on the Desktop and in the Start menu."),
+                     "Put a World Engine shortcut on the Desktop and in the Start menu." if control.ON_WINDOWS else
+                     "Put World Engine among your applications and, if you agree, in the Dock."),
          "copy": "Copy the launcher's output, to send to someone who helps."}
 
 
@@ -180,8 +184,6 @@ class Panel:
             self.buttons[name] = b
         for col in range(3):
             grid.columnconfigure(col, weight=1, uniform="buttons")
-        if not (control.ON_WINDOWS or control.ON_MAC):
-            self.buttons["install"].state(["disabled"])
 
         settings = ttk.LabelFrame(outer, text="Settings", padding=(10, 6))
         settings.grid(row=3, column=0, sticky="ew", pady=(12, 4))
@@ -269,8 +271,7 @@ class Panel:
         self.detail_label.configure(text="   ".join(bits) + ("\n" if bits and detail else "") + detail)
         allowed = button_states(st, self.action)
         for name, b in self.buttons.items():
-            on = allowed.get(name, True) and not (name == "install" and not (control.ON_WINDOWS or control.ON_MAC))
-            b.state(["!disabled"] if on else ["disabled"])
+            b.state(["!disabled"] if allowed.get(name, True) else ["disabled"])
         for w in (self.port_entry, self.world_box, self.magic_box):
             w.state(["!disabled"] if allowed["settings"] else ["disabled"])
         for w in (self.version_box, self.check_button):       # a version is chosen for Upgrade, so with Upgrade
@@ -569,9 +570,14 @@ class Panel:
 
     def on_install(self):
         from tkinter import messagebox
-        self.run_action(INSTALL_LABEL, self.c.install_shortcut,
-                        lambda made: messagebox.showinfo(INSTALL_LABEL, "Made:\n" + "\n".join(map(str, made)) + (
-                            "\n\nOpen World Engine from there from now on." if made else ""), parent=self.root))
+
+        def done(made):
+            text = "Made:\n" + "\n".join(map(str, made)) + ("\n\nOpen World Engine from there from now on." if made else "")
+            for entry in (p for p in made if Path(p).name == control.ENTRY_NAME):     # Linux: the Dock, asked first
+                text += "\n\n" + control.dock_step(entry, lambda question: messagebox.askyesno(INSTALL_LABEL, question,
+                                                                                               parent=self.root))
+            messagebox.showinfo(INSTALL_LABEL, text, parent=self.root)
+        self.run_action(INSTALL_LABEL, self.c.install_shortcut, done)
 
     # ------------------------------------------------------------------ closing
     def on_close(self):
@@ -662,7 +668,7 @@ def self_test(root, panel, out=None) -> int:
         root.update()
         for name, b in panel.buttons.items():
             shown = not b.instate(["disabled"])
-            want = allowed.get(name, True) and not (name == "install" and not (control.ON_WINDOWS or control.ON_MAC))
+            want = allowed.get(name, True)
             if shown != want:
                 problems.append(f"{st.state}: the button {name} is {'enabled' if shown else 'disabled'}")
         if panel.state_label.cget("text").split(" for ")[0] != st.state:
@@ -701,24 +707,41 @@ def self_test(root, panel, out=None) -> int:
     return 0 if not problems else 1
 
 
+def ask_in_terminal(question) -> bool:
+    """Ask on the terminal; Return alone is yes, and a question that nobody can answer (no input) is a no."""
+    print(f"{question} [Y/n] ", end="", flush=True)
+    answer = sys.stdin.readline()
+    if not answer:
+        print()
+    return bool(answer) and answer.strip().lower() in ("", "y", "yes")
+
+
 def main(argv=None) -> int:
     ap = argparse.ArgumentParser(prog="world_engine_panel", description=__doc__,
                                  formatter_class=argparse.RawDescriptionHelpFormatter)
     ap.add_argument("--install-shortcut", "--install-app", dest="install", action="store_true",
-                    help="make the shortcuts (Windows) or the app (macOS), then end")
+                    help="make the shortcuts (Windows), the app (macOS) or the entry among the applications (Linux), then end")
     ap.add_argument("--dest", default=None, help="with --install-shortcut: the folder to make it in")
+    ap.add_argument("--kind", choices=("app", "entry"), default=None,
+                    help="with --install-shortcut: make the app of macOS or the entry of Linux whatever this system is "
+                         "(both are plain files; the Mac installer names the app)")
+    ap.add_argument("--yes", action="store_true", help="with --install-shortcut on Linux: put it in the Dock without asking")
+    ap.add_argument("--no-dock", action="store_true", help="with --install-shortcut on Linux: leave the Dock as it is")
     ap.add_argument("--self-test", action="store_true", help="show every state, close, exit 0 if all went well")
     ap.add_argument("--self-test-out", default=None, help="with --self-test: also write the result to this file")
     args = ap.parse_args(argv)
 
     if args.install:
         try:
-            made = control.Controller().install_shortcut(args.dest)
+            made = control.Controller().install_shortcut(args.dest, args.kind)
         except ControlError as e:
             print(f"refused: {e}", file=sys.stderr)
             return 2
         for p in made:
-            print(f"made {p}")
+            print(f"made {p}", flush=True)
+        if not args.no_dock:
+            for entry in (p for p in made if Path(p).name == control.ENTRY_NAME):     # Linux: the Dock, asked first
+                print(control.dock_step(entry, (lambda question: True) if args.yes else ask_in_terminal))
         return 0
 
     try:

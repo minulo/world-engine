@@ -4381,3 +4381,257 @@ Finder, so that no Terminal command is needed.
 - Not checked: that the Dock shows the entry on a person's Mac, and what Gatekeeper does with the file downloaded in a
   ZIP file [UNVERIFIED, both; docs/RUNNING.md, "The control panel"].
 
+
+## 37. The install that the guide describes ends with the icon (2026-12-06)
+
+The owner asked that the setup of the documentation make the icon in the Dock, on a Mac at least. The installer of
+section 36 did that already; the guide did not lead to it. Nothing but texts and one test changed.
+
+- What was wrong in `docs/RUNNING.md`. Section 1, "Install", ended for every system at `git checkout`, so that a
+  person who followed it had no app and no icon; the installer stood only under "The control panel". The branch that
+  section 1 named, `claude/quirky-newton-a5zchs`, does not hold `Install World Engine.command` at all [MEASURED on
+  2026-12-06: `git ls-tree` of that branch at 79ec718 lists no such file; `claude/quirky-newton-a5zchs-realm` at
+  b3efc5b does]. The Homebrew line installed no tkinter, which the app's window needs.
+- What the guide says now. macOS: `brew install python@3.13 python-tk@3.13 git`, the clone, the checkout of
+  `claude/quirky-newton-a5zchs-realm`, then `"./Install World Engine.command" --yes`, which makes the app, puts it in
+  the Dock without asking and opens it. Windows: the same checkout, then `.\scripts\panel.cmd -InstallShortcut` (the
+  Desktop and the Start menu). Ubuntu: said plainly that no icon is made. Sections 2 and 3 now begin with the icon:
+  click it, press Start, then Open in browser; Stop in the panel. All five `git checkout` lines name the newest branch,
+  since the guide describes that branch's engine. The README's head, its table of systems and its layout say the same.
+- Checked: `tests/test_mac_install.py` has an eighth test, which reads the macOS commands out of the guide and runs
+  the installer as their last line does, with the stand-ins of section 36: `--yes` asks nothing, makes the app in the
+  Applications folder of the home folder, writes one Dock entry, restarts the Dock and opens the app [MEASURED on
+  Linux, 2026-12-06, Python 3.13.18; found, then kept]. Off a Mac the panel makes the app only in a named folder, so
+  the test names the folder that a Mac takes by itself.
+- Homebrew: that its Python comes without tkinter and that `python-tk@3.13` adds it was in the guide already; a search
+  on 2026-12-06 found the formula's page (formulae.brew.sh/formula/python-tk@3.13) and summarised it as depending on
+  `python@3.13` [DOCUMENTED through a search's summary only; the page itself could not be opened from the build
+  environment].
+- Windows and the taskbar. A program cannot pin itself: the interface for it (`TaskbarManager.RequestPinCurrentAppAsync`)
+  shows a dialog that the user must confirm, and from a desktop program it needs a feature that Microsoft unlocks
+  [DOCUMENTED: Microsoft Learn, "Pin your app to the taskbar" and "Taskbar pinning sample"; through a search's summary
+  on 2026-12-06, the pages could not be opened]. So the guide gives the step by hand. That the Start menu offers
+  "Pin to taskbar" for this shortcut, which points to `pythonw.exe`, was not tried [UNVERIFIED].
+- The Dock entry, beside another tool's. dockutil (github.com/kcrawford/dockutil, branch main, `Sources/DockUtil/
+  Dock.swift`, read through a page reader on 2026-12-06) writes for an app `tile-data` with `file-data`
+  (`_CFURLString` a plain path, `_CFURLStringType` 0), `file-label` and `file-type` 41, and beside it `GUID` and
+  `tile-type` "file-tile"; a comment in its `DockTile.swift` shows the Dock's own entries as a `file://` address of
+  type 15 [DOCUMENTED]. The installer writes `file-data` alone, in the Dock's form, and no `tile-type`, `GUID` or
+  label. Whether the Dock takes the shorter entry and fills in the rest is what nobody has seen [UNVERIFIED, as in
+  section 36]. If the icon does not appear on the owner's Mac, the first thing to try is to add `tile-type` and
+  `file-label` as dockutil does. The installer was not changed here, because no Mac was there to show the difference.
+- Not done: an icon on Ubuntu. It needs new code (a desktop entry file and an entry in the list of favourites of the
+  Ubuntu Dock) and a desktop to see it on.
+- Not run: the whole suite. Run on this commit: `tests/test_mac_install.py`, `tests/test_panel.py` and
+  `tests/test_tools.py`.
+
+
+## 38. The icon on Ubuntu: a desktop entry, and a place in the Ubuntu Dock (2026-12-06)
+
+The owner asked that the install of the guide end with an icon in the Ubuntu Dock, as it ends with one in the Dock of
+a Mac. Section 37 had left it as "not done". The work is on the branch `claude/brave-johnson-v0b7u2`, on top of the
+commit of section 37 (7af2486); the code was measured on commit 120e3da.
+
+**What was built.**
+
+- `panel/control.py`, `install_linux_entry`, beside `install_mac_app`. It writes one file, `world-engine.desktop`,
+  into `~/.local/share/applications` (or into `dest`): `Type=Application`, `Name=World Engine`, a `Comment`, `Exec`
+  (the Python that runs the install, and `panel/world_engine_panel.py` of this folder), `Path` (the folder), `Icon`
+  (`panel/assets/world-engine.png`, as a path), `Terminal=false`, `StartupWMClass=Worldengine`, and the marker
+  `X-World-Engine-Repo=<the folder>`. The marker does what `world-engine-repo.txt` does in the Mac app: the panel's
+  Delete removes an entry only if its marker names this folder, and the install leaves alone a file of that name
+  that has no marker ("... exists and was not made by this panel; it is left alone."). The file is written beside
+  its place and moved there, so that a desktop that watches the folder reads it whole.
+- `dock_step`, in the same file: it adds the name `world-engine.desktop` at the end of GNOME Shell's list of
+  favourites, which the Ubuntu Dock shows (`gsettings get` and `set org.gnome.shell favorite-apps`). Not if the name
+  is there; only after the question "Put World Engine in the Dock?" is answered with yes, or with `--yes`; never with
+  `--no-dock`. Without a `gsettings` command, or without that list, it says so in one sentence and changes nothing.
+  It reads the list again after writing it and reports what the list holds, not what `gsettings` returned (the
+  measurement below says why). An entry made in another folder than the user's folder of applications is not put
+  in the list, since the Dock could not find it.
+- `Controller.install_shortcut(dest, kind)`: on Linux, and on any system that is neither Windows nor a Mac, it makes
+  the entry. `kind` names the app or the entry on any system (both are plain files). The Mac installer now passes
+  `--kind app`: its tests run on Linux, where the panel by itself would now make the entry.
+- `panel/world_engine_panel.py`: `--install-app` takes `--yes`, `--no-dock` and `--kind`; the button reads
+  **Install icon** on Linux and is no longer greyed out there; it asks about the Dock in a dialog.
+- `scripts/panel.command` (unchanged but for its comments) hands `--install-app --yes` on to the panel, so the
+  command of the guide is `scripts/panel.command --install-app --yes`.
+- `tests/test_linux_install.py` (45 tests), three tests more in `tests/test_panel.py`, one line in
+  `tests/test_mac_install.py`; two steps for the Ubuntu runner in `.github/workflows/local-run.yml`; the guide and
+  the README.
+
+**The refusal.** The task said to update the test that holds the old refusal's words ("Shortcuts are made on Windows
+and macOS only ..."). No test held them [MEASURED: `grep -rn "Shortcuts are made" tests/` on 7af2486 finds
+nothing], and `tools/refusal_audit.py` reads `src/worldengine` only, so it never counted the panel's refusals. The
+refusal is gone with the code that gave it. The one refusal that is new, "... not made by this panel; it is left
+alone", is held by `test_an_entry_it_did_not_make_is_left_alone` and by
+`test_the_linux_entry_names_the_panel_its_icon_and_its_folder`.
+
+**What the claims rest on.** The Desktop Entry Specification and the XDG Base Directory Specification of
+freedesktop.org were to be read, and were not: the build environment's network refused
+`specifications.freedesktop.org`; the owner then allowed that host for the environment, and the session's own check of
+permissions still refused the download, twice (once from the shell, once through the page reader). So nothing below
+is checked against the specifications' text [UNVERIFIED against it, all of it]. What was opened in their place, all
+from Ubuntu 24.04's archive (`apt-get download`, `apt-get source --download-only`, then unpacked):
+
+- `desktop-file-utils` 0.27, `src/validate.c`: the validator of desktop entries that freedesktop.org publishes. Its
+  table `registered_desktop_keys` holds Type and Name as required and Exec, Path, Icon, Terminal, Comment and
+  StartupWMClass as known keys; its comments list, rule by rule, what it checks, in the specification's words as far
+  as one can tell: the reserved characters of the Exec key, the double quotes, the backslash before `"`, `` ` ``, `$`
+  and `\`, the four backslashes for one inside quotes, `%%` for a percent sign, an absolute path as Icon, and "All
+  keys extending the format should start with X-" [DOCUMENTED: that file]. That its comments repeat the
+  specification faithfully is [INFERRED].
+- GLib 2.80.0, `glib/gkeyfile.c` (the escapes `\s \n \t \r \\` of a value, and that spaces around `=` are ignored),
+  `gio/gdesktopappinfo.c` (the folder `applications` of the user's data folder; `%%` and the field codes are worked
+  out first and the line is then split as a shell would; an entry is dropped if the program named by the first word
+  of Exec is not found) and `glib/gutils.c` (the user's data folder is `XDG_DATA_HOME` if set, else
+  `~/.local/share`) [DOCUMENTED: those files].
+- `gnome-shell-common` 46.0-0ubuntu6~24.04.18, `org.gnome.shell.gschema.xml`: the key `favorite-apps`, of type
+  list of strings, "List of desktop file IDs for favorite applications. The applications corresponding to these
+  identifiers will be displayed in the favorites area" [DOCUMENTED: the schema file].
+- `gnome-shell` of the same version, `ui/appFavorites.js` (taken out of `libshell-14.so` with `gresource extract`):
+  the Shell reads that key, reads it again when it changes, looks each name up as an application and drops the
+  names it does not find; when it writes the list itself (a pin or an unpin) it writes only the names it found
+  [DOCUMENTED]. `gnome-shell-extension-ubuntu-dock` 90ubuntu3, `dash.js` and `appIcons.js`: the Ubuntu Dock draws its
+  icons from that same object and reloads it when the installed applications change; its menu calls pinning
+  "Pin to Dash" on GNOME 42 and later [DOCUMENTED]. `ubuntu-settings` 24.04.6 sets Ubuntu's own default list for
+  that key [DOCUMENTED].
+
+One difference from GLib is kept on purpose: `applications_dir` ignores an `XDG_DATA_HOME` that is not an absolute
+path, as the Base Directory Specification is recalled to ask [UNVERIFIED], while GLib 2.80.0 takes any value that is
+not empty [DOCUMENTED]. With such a setting, which is a broken one, the entry and the desktop would disagree.
+
+**What was measured**, all on 2026-12-06 in the build environment: a container of Ubuntu 24.04.5 LTS, as root, with
+no desktop. The scripts and their logs are in `handoff/linux_icon/`.
+
+- The real `gsettings` 2.80.0 (`gsettings_real.sh`): `get` prints `['a.desktop', 'b.desktop']`, an empty list as
+  `@as []`, a name with an apostrophe in double quotes; without the schema it prints `No such schema` and returns 1.
+  Without a session bus, `set` prints "failed to commit changes to dconf" and returns 0, and the list is as it was
+  [MEASURED]. That is why `dock_step` reads the list again, and why the stand-in of the tests has a mode that does
+  the same. Over SSH into a desktop machine the same is to be expected [INFERRED: no session bus there either; not
+  tried].
+- The entry, by freedesktop.org's tools: `desktop-file-validate` 0.27 prints nothing and returns 0 for the entry,
+  for ten folder names (plain, a space, `$`, `"`, a backtick, a backslash, `%`, `' ( ) & < > ; #`, letters beyond
+  ASCII, spaces at both ends); `gio launch` (GLib 2.80.0) starts from the entry a stand-in for Python that writes
+  down its arguments and its folder, and for nine of the ten names it got exactly the panel's path and the engine's
+  folder [MEASURED: `tests/test_linux_install.py`].
+- **A condition fixed beforehand that failed, and is kept.** For the tenth, the name with percent signs, when the
+  Python itself stands in that folder, `gio launch` says "Unable to load application information": the entry writes the
+  sign as `%%`, and GLib looks for the program before it turns `%%` into `%` (`g_desktop_app_info_load_from_keyfile`)
+  [MEASURED the failure; DOCUMENTED the code; that the one causes the other is INFERRED]. The test stays as written,
+  as a strict expected failure for that name; beside it a test
+  [found, then kept] shows that a percent sign in the engine's folder alone is carried through. A Python in a folder
+  with a percent sign in its name gets an entry that GNOME does not show; the install does not say so.
+- The window's class (`wm_class.sh`): Tk 8.6.14 of `python3-tk` 3.12.3 gives the window of
+  `tk.Tk(className="WorldEngine")` the WM_CLASS `"worldEngine", "Worldengine"` [MEASURED under Xvfb with `xprop`];
+  hence `StartupWMClass=Worldengine`. Tk 9 was not asked [UNVERIFIED].
+- **Beside a real GNOME Shell with the Ubuntu Dock** (`shell_dock.sh`, `shell_dock.log`, two pictures): GNOME Shell
+  46.0 started without a screen (`--headless`, one virtual monitor of 1280 by 800) in Ubuntu's mode, in which the
+  extension `ubuntu-dock@ubuntu.com` was active, with a home folder and a session bus of its own; then, in the copy of
+  the engine in a folder named "world engine", `scripts/panel.command --install-app --yes` as the guide gives it. The
+  command chose `/usr/bin/python3.12` (the `python3.13` of the build machine has no tkinter), printed the file and
+  "World Engine is in the Dock.", and returned 0. The list of `gsettings` then ended with `'world-engine.desktop'`;
+  the Shell knew an application of that name after 6 s (its name "World Engine", its icon the PNG's path, its command
+  the Exec line); and the Dock held an icon for it (an actor of class `DockAppIcon` for `world-engine.desktop`,
+  shown), which the picture `1-after-install.png` shows as the globe, second in the Dock. The same command again:
+  "World Engine is in the Dock already.", the list unchanged. Started as a click on the icon starts it
+  (`Shell.App.activate`), the panel's window was there after 1 s, with the class above, and the Shell laid it to
+  `world-engine.desktop`, whose state was "running" (`2b-panel-open.png`: the panel, and a dot beside the globe).
+  Started from a terminal instead, the window was laid to the same entry; that `StartupWMClass` is the cause is
+  [INFERRED: no run without that line was made]. After the panel's Delete (`Controller.delete_everything`), the Shell
+  no longer knew the entry after 6 s (2 s in an earlier run of the same script) and the Dock's icon was gone; the
+  name was still in the list of `gsettings`, where it shows nothing [all MEASURED, on commit 120e3da]. The first
+  attempt had run the Shell in GNOME's plain mode, where the Ubuntu Dock is off; there the icon came into GNOME's
+  own dash. The Shell was asked through its `Eval` method, which it allows only with `--unsafe-mode`.
+- The button (`button.py`, `button.log`): on a virtual screen, with Ubuntu's Python 3.12.3 and Tk 8.6.14, the button
+  reads "Install icon" and is enabled; pressed, it made the entry and asked "Put World Engine in the Dock?"; on no it
+  called `gsettings get` alone; on yes, `get`, `set`, `get`, and said "World Engine is in the Dock."; pressed a third
+  time it asked nothing and said "... in the Dock already." [MEASURED, with a stand-in for `gsettings` and the
+  window's dialogs replaced by recorders. No test of the suite holds this: the suite's Python on the build machine
+  has no tkinter.] The window's self-test passed there too (`self_test.log`: 9 states, Tk 8.6.14, theme clam).
+- The packages of the guide's install lines [MEASURED: the package lists of archive.ubuntu.com, read with `apt` on
+  2026-12-06]: `python3-tk` is 3.10.x on 22.04, 3.12.3 on 24.04, 3.13.5 on 25.10 and 3.14.3 on 26.04 (there in
+  `universe`). The panel's launcher takes a Python 3.13, 3.12 or 3.14, so Ubuntu's own Python serves on all but
+  22.04. The list of 25.04 was not found where it was looked for; the list of the deadsnakes archive was refused by
+  the network, so that it has `python3.13-tk`, which 22.04 needs, is [UNVERIFIED: recalled].
+
+**The tests.** `tests/test_linux_install.py` was written and committed (988d90c) before the code it judges (120e3da),
+with one exception that its docstring names (the test beside the expected failure); the test that failed was
+given its mark, and its body moved into a helper that the new test shares, after the failure was seen, its
+condition unchanged. It runs the command of the guide with a stand-in for `gsettings` on
+a PATH that holds six commands of the system and nothing else, so that the settings of whoever runs the tests are
+never read or changed. One test reads both Ubuntu blocks of `docs/RUNNING.md`, checks that each ends with
+`scripts/panel.command --install-app --yes` and installs a tkinter, and runs that line. One test runs the real
+`gsettings` with GNOME Shell's real schema, writing to a file in the test's own home folder (GLib's keyfile backend),
+and is skipped where the schema is not installed. On commit 120e3da, with Python 3.13.18 [MEASURED;
+`handoff/linux_icon/tests.log`]: `tests/test_panel.py` 43 passed and 2 skipped (Windows; no screen),
+`tests/test_mac_install.py` 8 passed, `tests/test_tools.py` 52 passed, `tests/test_linux_install.py` 44 passed and 1
+expected failure (the percent sign).
+
+**The whole suite, the refusal audit and the workflow**, added after the commits above [all MEASURED on 2026-12-06;
+the logs are in `handoff/linux_icon/`].
+
+- The whole suite on commit 120e3da, in the same container with Python 3.13.18 (`PYTHONPATH=src python3 -m pytest -o
+  addopts= -q -rxs -p no:cacheprovider`): 1194 passed, 2 skipped, 38 expected failures, exit code 0, in 1,353 s
+  (`suite.log`). Of the 38, 37 are the conditions of `tests/test_earth.py` that failed before this work, and one is
+  the percent sign. The two skipped are of `tests/test_panel.py` (Windows shortcuts; no screen).
+- `tools/refusal_audit.py` on commit 120e3da returned 1: 286 of 287 refusals held, and no test reached
+  `library/operators.py:236`, "zonal_means_of_groups takes one value per cell; got shape ..." (`refusal_audit.log`).
+  The work on the icon changed nothing under `src/` (`git diff 7af2486 120e3da -- src/` is empty) and no test but
+  those of the panel, and no test of 7af2486 holds those words (`git grep "one value per cell" 7af2486 -- tests`
+  finds five lines, none of this refusal). So the audit did not pass before this work either [INFERRED from those
+  three measurements: the audit itself was not run on 7af2486]. The refusal came with commit 4dfea2f (2026-11-09).
+  It has a test now, `test_the_band_means_of_all_groups_take_one_value_per_cell` in `tests/test_refusals.py` (commit
+  0dedf1e; found, then kept). On commit 0dedf1e the audit returns 0: 287 of 287 held (`refusal_audit_2.log`, 29
+  minutes).
+- The four named files and `tests/test_refusals.py` once more on commit 0dedf1e: 43 passed and 2 skipped; 8 passed;
+  52 passed; 44 passed and 1 expected failure; 66 passed (`tests_0dedf1e.log`). The whole suite was not run again on
+  0dedf1e; it differs from 120e3da by these notes and logs, by a mark that skips one test on Windows, and by the one
+  new test of a refusal.
+- The workflow `local-run.yml`, run 47632315081 on commit 120e3da: the jobs on ubuntu-latest, macos-latest,
+  macos-15-intel and Docker succeeded; the job on windows-latest failed in one test,
+  `test_the_linux_entry_names_the_panel_its_icon_and_its_folder`, which compared the entry's lines with paths joined
+  by "/" where Windows joins the folder by "\". The entry is never made on Windows by the panel, so the test is
+  skipped there (commit 8b83e7c) and the code is unchanged. Run 47634242789 on commit 8b83e7c: every job succeeded
+  (windows-latest 1017 passed and 177 skipped; ubuntu-latest 1072 passed, 121 skipped, 1 expected failure;
+  macos-latest 1029 passed and 165 skipped) (`workflow_runs.log`: the lines kept of the jobs' logs).
+- What the Ubuntu job adds to the measurements above: its machine was the image ubuntu-26.04, with GLib 2.88.0,
+  desktop-file-utils 0.28 and the schema of gnome-shell-common 50.1. There `desktop-file-validate` accepted the
+  entry, the real `gsettings` (writing to a file of the runner, GLib's keyfile backend) ended the list with
+  `'world-engine.desktop'`, the second run said "World Engine is in the Dock already.", and the test of the percent
+  sign failed as expected, so GLib 2.88.0 refuses such an entry as 2.80.0 does. No GNOME Shell ran on that machine:
+  that the Dock of Ubuntu 26.04 shows the icon is [UNVERIFIED].
+
+**Decisions made here that the owner may want otherwise.**
+
+- The button's name on Linux, "Install icon".
+- The panel's Delete removes the entry and leaves the name in the Dock's list. The Dock drops the icon by itself
+  [MEASURED above], and GNOME Shell drops the name the next time anything is pinned or unpinned [DOCUMENTED]. To take
+  the name out at once, Delete would have to write to the person's settings; it does not.
+- The install on Ubuntu does not open the panel at its end, as the Mac installer does; the guide says to click the
+  icon.
+- The entry names the Python that ran the install and has no fallback, unlike the Mac app's script. If that Python is
+  removed, GNOME drops the entry [DOCUMENTED: `gdesktopappinfo.c`]; if the folder is moved, the icon stays and a click
+  does nothing that a person sees [INFERRED]. The guide's section 6 says to run the install again.
+- All five `git checkout` lines of the guide now name `claude/brave-johnson-v0b7u2`, the one branch that holds the
+  Ubuntu icon, which also holds everything of `claude/quirky-newton-a5zchs-realm` [MEASURED: `git merge-base
+  --is-ancestor b3efc5b 120e3da`].
+- The workflow's self-test of the window on Linux is no longer allowed to fail: it passed on ubuntu-latest in run
+  47628206808 (commit 7af2486) [MEASURED: the run's list of steps].
+- A test was added for a refusal of the engine that has nothing to do with the icon (`zonal_means_of_groups`), because
+  the task asked that the refusal audit pass and it did not.
+
+**Not seen, not done.**
+
+- Nobody has seen the icon on a real Ubuntu desktop: a screen, a mouse, a person's own Dock and settings, a session
+  started by the login screen (GDM), Wayland with a graphics card. The Shell above had no screen and ran as root in a
+  container [UNVERIFIED on a desktop, all of it].
+- Ubuntu 22.04, 25.04, 25.10 and 26.04, and their versions of GNOME Shell and of the Ubuntu Dock, were not run
+  [UNVERIFIED]. The key `favorite-apps` and the way the Shell reads it were read for GNOME Shell 46 alone. On 26.04
+  the workflow's runner showed only that the schema of GNOME Shell 50.1 still has the key and that `gsettings` writes
+  it, as said above.
+- A desktop other than GNOME (KDE, Xfce, and the rest): that the entry appears in their lists of applications is
+  [INFERRED], not tried. The sentence the install prints there was tested with stand-ins only.
+- A person's list of favourites changed by hand, by an administrator's lock on the key, or over SSH: the first two
+  were not tried; for the last, the test with a `gsettings` that changes nothing stands in.
+- The specifications' text, as said above.

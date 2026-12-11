@@ -1,0 +1,17 @@
+date: 2026-12-06T09:15:39Z   commit: 120e3da   Python 3.13.18
+command: PYTHONPATH=src python3 -m pytest tests/test_panel.py tests/test_mac_install.py tests/test_tools.py tests/test_linux_install.py -q -rxs -p no:cacheprovider
+........................................s..s............................ [ 48%]
+..............................................................x......... [ 96%]
+......                                                                   [100%]
+=========================== short test summary info ============================
+XFAIL tests/test_linux_install.py::test_glib_starts_the_panel_from_the_entry_whatever_the_folders_are_called[per%cent 100%f] - [MEASURED on 2026-12-06, GLib 2.80.0 of Ubuntu 24.04] gio launch: "Unable to load application information" for an entry whose program stands in a folder with a percent sign in its name. The entry writes the sign as %%, as the rule for Exec asks; GLib looks for the program named by the first word of Exec before it turns %% into % (gio/gdesktopappinfo.c, g_desktop_app_info_load_from_keyfile), finds none of that name, and drops the entry. The condition was fixed before the run and stays as written.
+SKIPPED [1] tests/test_panel.py:745: Windows shortcuts
+SKIPPED [1] tests/test_panel.py:812: no screen
+test_panel: ........................................s..s.                            [100%]
+test_mac_install: ........                                                                 [100%]
+test_tools: ....................................................                     [100%]
+test_linux_install: .............................x...............                            [100%]
+test_panel: ======================== 43 passed, 2 skipped in 13.88s ========================
+test_mac_install: ============================== 8 passed in 1.02s ===============================
+test_tools: ============================== 52 passed in 8.63s ==============================
+test_linux_install: ======================== 44 passed, 1 xfailed in 4.15s =========================

@@ -1,0 +1,100 @@
+date: 2026-12-06T09:14:17Z   commit: 120e3da
+system: Ubuntu 24.04.5 LTS
+dconf-service 0.40.0-4ubuntu0.1
+gnome-shell 46.0-0ubuntu6~24.04.18
+gnome-shell-extension-ubuntu-dock 90ubuntu3
+libglib2.0-bin 2.80.0-6ubuntu3.10
+python3-tk 3.12.3-0ubuntu1
+ubuntu-settings 24.04.6
+xwayland 2:23.2.6-1ubuntu0.8
+yaru-theme-gnome-shell 24.04.2-0ubuntu1
+MODE=ubuntu APPS=
+
+(gnome-shell-calendar-server:12433): ShellCalendarServer-WARNING **: 09:14:17.940: Failed to start evolution-source-registry: Error calling StartServiceByName for org.gnome.evolution.dataserver.Sources5: Failed to execute program org.gnome.evolution.dataserver.Sources5: No such file or directory
+GNOME Shell 46.0; the mode of the session: (true, '"ubuntu"')
+extensions, and the state of each (1 is active): (true, '["ubuntu-dock@ubuntu.com 1"]')
+is the overview shown: (true, 'false')
+--- before the install
+gsettings get org.gnome.shell favorite-apps:
+['ubuntu-desktop-bootstrap_ubuntu-desktop-bootstrap.desktop', 'firefox_firefox.desktop', 'thunderbird_thunderbird.desktop', 'org.gnome.Nautilus.desktop', 'org.gnome.Rhythmbox3.desktop', 'libreoffice-writer.desktop', 'snap-store_snap-store.desktop', 'yelp.desktop']
+the Shell's own favourites (AppFavorites: the names it found an application for):
+(true, '["libreoffice-writer.desktop"]')
+the application the Shell knows as world-engine.desktop (name, icon):
+(true, 'null')
+every icon of an application on the stage (class, name, shown or hidden):
+(true, '["DockAppIcon libreoffice-writer.desktop shown","DockLocationAppIcon location:trash:// shown"]')
+(true, '/home/user/world-engine/handoff/linux_icon/0-before.png')
+=== scripts/panel.command --install-app --yes
+made WORK/home/.local/share/applications/world-engine.desktop
+World Engine is in the Dock.
+exit code 0
+the Shell answered true to "do you know world-engine.desktop" after 6 s
+--- after the install
+gsettings get org.gnome.shell favorite-apps:
+['ubuntu-desktop-bootstrap_ubuntu-desktop-bootstrap.desktop', 'firefox_firefox.desktop', 'thunderbird_thunderbird.desktop', 'org.gnome.Nautilus.desktop', 'org.gnome.Rhythmbox3.desktop', 'libreoffice-writer.desktop', 'snap-store_snap-store.desktop', 'yelp.desktop', 'world-engine.desktop']
+the Shell's own favourites (AppFavorites: the names it found an application for):
+(true, '["libreoffice-writer.desktop","world-engine.desktop"]')
+the application the Shell knows as world-engine.desktop (name, icon):
+(true, '["World Engine","WORK/world engine/panel/assets/world-engine.png","/usr/bin/python3.12 \\"WORK/world engine/panel/world_engine_panel.py\\""]')
+every icon of an application on the stage (class, name, shown or hidden):
+(true, '["AppIcon display-im6.q16.desktop hidden","AppIcon libreoffice-startcenter.desktop hidden","AppIcon libreoffice-calc.desktop hidden","AppIcon libreoffice-draw.desktop hidden","AppIcon libreoffice-impress.desktop hidden","AppIcon debian-uxterm.desktop hidden","AppIcon vim.desktop hidden","AppIcon debian-xterm.desktop hidden","DockAppIcon libreoffice-writer.desktop shown","DockAppIcon world-engine.desktop shown","DockLocationAppIcon location:trash:// shown"]')
+(true, '/home/user/world-engine/handoff/linux_icon/1-after-install.png')
+=== the same a second time
+made WORK/home/.local/share/applications/world-engine.desktop
+World Engine is in the Dock already.
+exit code 0
+--- after the second install
+gsettings get org.gnome.shell favorite-apps:
+['ubuntu-desktop-bootstrap_ubuntu-desktop-bootstrap.desktop', 'firefox_firefox.desktop', 'thunderbird_thunderbird.desktop', 'org.gnome.Nautilus.desktop', 'org.gnome.Rhythmbox3.desktop', 'libreoffice-writer.desktop', 'snap-store_snap-store.desktop', 'yelp.desktop', 'world-engine.desktop']
+the Shell's own favourites (AppFavorites: the names it found an application for):
+(true, '["libreoffice-writer.desktop","world-engine.desktop"]')
+the application the Shell knows as world-engine.desktop (name, icon):
+(true, '["World Engine","WORK/world engine/panel/assets/world-engine.png","/usr/bin/python3.12 \\"WORK/world engine/panel/world_engine_panel.py\\""]')
+every icon of an application on the stage (class, name, shown or hidden):
+(true, '["AppIcon display-im6.q16.desktop hidden","AppIcon libreoffice-startcenter.desktop hidden","AppIcon libreoffice-calc.desktop hidden","AppIcon libreoffice-draw.desktop hidden","AppIcon libreoffice-impress.desktop hidden","AppIcon debian-uxterm.desktop hidden","AppIcon vim.desktop hidden","AppIcon debian-xterm.desktop hidden","DockAppIcon libreoffice-writer.desktop shown","DockAppIcon world-engine.desktop shown","DockLocationAppIcon location:trash:// shown"]')
+(true, '/home/user/world-engine/handoff/linux_icon/2-after-second.png')
+=== the entry
+# Made by the World Engine control panel (panel/control.py, install_linux_entry). It opens the panel of the
+# folder named below; move that folder and the entry must be made again from the panel.
+[Desktop Entry]
+Type=Application
+Name=World Engine
+Comment=Start, stop and upgrade the world engine
+Exec=/usr/bin/python3.12 "WORK/world engine/panel/world_engine_panel.py"
+Path=WORK/world engine
+Icon=WORK/world engine/panel/assets/world-engine.png
+Terminal=false
+StartupWMClass=Worldengine
+X-World-Engine-Repo=WORK/world engine
+=== the entry started as a click on its icon starts it (Shell.App.activate)
+(true, '"asked"')
+windows after 1 s (title, class, instance, the application the Shell lays the window to):
+(true, '[["World Engine","Worldengine","worldEngine","world-engine.desktop"]]')
+the state of world-engine.desktop (0 stopped, 1 starting, 2 running): (true, '2')
+--- with the panel open, started from the icon
+gsettings get org.gnome.shell favorite-apps:
+['ubuntu-desktop-bootstrap_ubuntu-desktop-bootstrap.desktop', 'firefox_firefox.desktop', 'thunderbird_thunderbird.desktop', 'org.gnome.Nautilus.desktop', 'org.gnome.Rhythmbox3.desktop', 'libreoffice-writer.desktop', 'snap-store_snap-store.desktop', 'yelp.desktop', 'world-engine.desktop']
+the Shell's own favourites (AppFavorites: the names it found an application for):
+(true, '["libreoffice-writer.desktop","world-engine.desktop"]')
+the application the Shell knows as world-engine.desktop (name, icon):
+(true, '["World Engine","WORK/world engine/panel/assets/world-engine.png","/usr/bin/python3.12 \\"WORK/world engine/panel/world_engine_panel.py\\""]')
+every icon of an application on the stage (class, name, shown or hidden):
+(true, '["AppIcon display-im6.q16.desktop hidden","AppIcon libreoffice-startcenter.desktop hidden","AppIcon libreoffice-calc.desktop hidden","AppIcon libreoffice-draw.desktop hidden","AppIcon libreoffice-impress.desktop hidden","AppIcon debian-uxterm.desktop hidden","AppIcon vim.desktop hidden","AppIcon debian-xterm.desktop hidden","DashIcon libreoffice-writer.desktop hidden","DashIcon world-engine.desktop hidden","DockAppIcon libreoffice-writer.desktop shown","DockAppIcon world-engine.desktop shown","DockLocationAppIcon location:trash:// shown"]')
+(true, '/home/user/world-engine/handoff/linux_icon/2b-panel-open.png')
+=== the panel started from a terminal, not from its icon: does its window count as the entry's?
+windows after 1 s (title, class, instance, the application the Shell lays the window to):
+(true, '[["World Engine","Worldengine","worldEngine","world-engine.desktop"]]')
+the state of world-engine.desktop (0 stopped, 1 starting, 2 running): (true, '2')
+=== the panel's Delete of what it installed (control.Controller.delete_everything)
+removed: ['WORK/world engine/.worldengine', 'WORK/home/.local/share/applications/world-engine.desktop']
+the Shell answered false to "do you know world-engine.desktop" after 6 s
+--- after Delete
+gsettings get org.gnome.shell favorite-apps:
+['ubuntu-desktop-bootstrap_ubuntu-desktop-bootstrap.desktop', 'firefox_firefox.desktop', 'thunderbird_thunderbird.desktop', 'org.gnome.Nautilus.desktop', 'org.gnome.Rhythmbox3.desktop', 'libreoffice-writer.desktop', 'snap-store_snap-store.desktop', 'yelp.desktop', 'world-engine.desktop']
+the Shell's own favourites (AppFavorites: the names it found an application for):
+(true, '["libreoffice-writer.desktop"]')
+the application the Shell knows as world-engine.desktop (name, icon):
+(true, 'null')
+every icon of an application on the stage (class, name, shown or hidden):
+(true, '["AppIcon display-im6.q16.desktop hidden","AppIcon libreoffice-startcenter.desktop hidden","AppIcon libreoffice-calc.desktop hidden","AppIcon libreoffice-draw.desktop hidden","AppIcon libreoffice-impress.desktop hidden","AppIcon debian-uxterm.desktop hidden","AppIcon vim.desktop hidden","AppIcon debian-xterm.desktop hidden","DashIcon libreoffice-writer.desktop hidden","DashIcon world-engine.desktop hidden","DockAppIcon libreoffice-writer.desktop shown","DockLocationAppIcon location:trash:// shown"]')
+(true, '/home/user/world-engine/handoff/linux_icon/3-after-delete.png')

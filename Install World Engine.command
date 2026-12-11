@@ -48,7 +48,7 @@ say ""
 MAC=''
 [ "$(uname -s)" = Darwin ] && MAC=1
 if [ -z "$MAC" ] && [ -z "$DEST" ]; then
-    say "This installer is for macOS. On Windows double-click scripts\\panel.cmd; on Linux run scripts/panel.command."
+    say "This installer is for macOS. On Windows double-click scripts\\panel.cmd; on Linux run scripts/panel.command --install-app."
     finish 2
 fi
 
@@ -97,7 +97,7 @@ fi
 
 # 4. The app, made by the panel's own code (panel/control.py, install_mac_app), which the panel's Delete also removes
 say ""
-OUT=$("$PY" "$ROOT/panel/world_engine_panel.py" --install-app ${DEST:+--dest "$DEST"} 2>&1)
+OUT=$("$PY" "$ROOT/panel/world_engine_panel.py" --install-app --kind app ${DEST:+--dest "$DEST"} 2>&1)
 APP=$(printf '%s\n' "$OUT" | sed -n 's/^made //p' | head -n 1)
 if [ -z "$APP" ] || [ ! -d "$APP" ]; then
     say "The app could not be made:"

@@ -4,11 +4,16 @@
 # Terminal window, which may be closed once the panel is open), or run it in Terminal:
 #
 #   scripts/panel.command                   open the panel
-#   scripts/panel.command --install-app     make ~/Applications/World Engine.app; open the panel from there from now on
+#   scripts/panel.command --install-app     macOS: make ~/Applications/World Engine.app; open the panel from there from
+#                                           now on. Linux: make the entry World Engine among your applications
+#                                           (~/.local/share/applications/world-engine.desktop) and, if you agree,
+#                                           put it in the Ubuntu Dock; with --yes it does not ask, with --no-dock it
+#                                           leaves the Dock as it is
 #   scripts/panel.command --self-test       open the panel, show every state, close (for CI)
 #   scripts/panel.command --print-python    print the Python the panel would use, and stop
 #
-# The panel needs a Python with tkinter: Python 3.13 from python.org has it; Homebrew's needs brew install python-tk@3.13.
+# The panel needs a Python with tkinter: Python 3.13 from python.org has it; Homebrew's needs brew install python-tk@3.13;
+# on Ubuntu it is the package python3-tk (for a Python of the deadsnakes archive, python3.13-tk).
 set -eu
 
 ROOT=$(CDPATH='' cd -- "$(dirname -- "$0")/.." && pwd)
