@@ -15,11 +15,6 @@ in the README, under "Run it on your computer".
 | macOS on an Intel processor | Docker: the engine's pinned packages cannot be installed there |
 | Any of these, if you prefer containers | Docker |
 
-Until the branches of this work are merged, `main` has no launcher, and the icon on Ubuntu is only on the newest of
-them, `claude/brave-johnson-v0b7u2`, which holds everything of `claude/quirky-newton-a5zchs-realm` (the branch with the Mac
-installer `Install World Engine.command`, which this page named before) and the Ubuntu icon on top of it: the install
-below switches to that branch. Once it is merged, leave out the `git checkout` line.
-
 ## The control panel
 
 The control panel is a small window, "World Engine", that shows whether the world engine is running and has a button
@@ -217,7 +212,6 @@ Homebrew's Python comes without it.
 brew install python@3.13 python-tk@3.13 git
 git clone https://github.com/minulo/world-engine.git
 cd world-engine
-git checkout claude/brave-johnson-v0b7u2
 "./Install World Engine.command" --yes
 ```
 
@@ -245,7 +239,6 @@ sudo apt update
 sudo apt install -y git python3.13 python3.13-venv python3-tk
 git clone https://github.com/minulo/world-engine.git
 cd world-engine
-git checkout claude/brave-johnson-v0b7u2
 scripts/panel.command --install-app --yes
 ```
 
@@ -261,7 +254,6 @@ sudo apt update
 sudo apt install -y python3.13 python3.13-venv python3-tk
 git clone https://github.com/minulo/world-engine.git
 cd world-engine
-git checkout claude/brave-johnson-v0b7u2
 scripts/panel.command --install-app --yes
 ```
 
@@ -303,7 +295,6 @@ Close PowerShell and open a new window, so that it finds Python and Git. Then:
 ```
 git clone https://github.com/minulo/world-engine.git
 cd world-engine
-git checkout claude/brave-johnson-v0b7u2
 .\scripts\panel.cmd -InstallShortcut
 ```
 
@@ -328,7 +319,6 @@ Install Docker Desktop (macOS, Windows) or Docker Engine (Linux), then:
 ```
 git clone https://github.com/minulo/world-engine.git
 cd world-engine
-git checkout claude/brave-johnson-v0b7u2
 docker compose build
 ```
 
