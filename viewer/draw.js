@@ -19,6 +19,7 @@ const DRAWING = {
   ruggedM: 1100.0,                        // where the heights change this much from cell to cell, the drawn ridges are at their strongest
   riverParts: 16,                         // a river's way from one cell to the next is drawn in this many straight parts
   riverFloor: 0.004,                      // rivers below this share of the largest flows are not drawn at any zoom
+  signStep: 20,                           // a biome's sign is kept in its colour's fourth number, times this (up to 12 kinds)
   flatEdge: 84,                           // the flat map ends at this latitude, north and south (degrees): beyond it a
                                           // plain latitude-longitude sheet only smears the last cells into streaks
 };
@@ -33,7 +34,7 @@ uniform float uZoom, uAspect, uPxPerRad, uCell; uniform vec2 uPan; uniform vec3 
 // the finer cells that the engine worked out for one region (the detail), where there are any: their own grid of
 // nearest cells on the flat sheet that touches the sphere at the region's middle, their places and their neighbours
 uniform usampler2D uFIds; uniform sampler2D uFPos; uniform sampler2D uFNbr;
-uniform int uFine, uFSize; uniform vec3 uFCentre, uFEast, uFNorth; uniform float uFHalf, uFCell, uFIn, uFOut;
+uniform int uFine, uFSize, uRealm; uniform vec3 uFCentre, uFEast, uFNorth; uniform float uFHalf, uFCell, uFIn, uFOut;   // uRealm: 1 when the map shows the Realm (layer realm)
 const float PI = 3.141592653589793;
 const int DW = ${DATA_W};
 const float KERNEL = ${DRAWING.kernel.toFixed(3)};
@@ -239,6 +240,20 @@ vec2 sign_(vec2 p, int kind, float pick, float aa) {
     ink = 0.5 * max(pen(length(p - vec2(-2.7, -0.7)), 0.62, aa), max(pen(length(p - vec2(0.3, 1.3)), 0.62, aa), pen(length(p - vec2(2.9, -1.1)), 0.62, aa)));
   } else if (kind == 6) {                                 // tundra: two short strokes
     ink = 0.48 * max(pen(seg(p, vec2(-3.2, 0.3), vec2(-0.7, 0.3)), 0.36, aa), pen(seg(p, vec2(0.7, -1.4), vec2(3.2, -1.4)), 0.36, aa));
+  } else if (kind == 8) {                                 // crystals: three shards
+    float d = 1e9;
+    for (int k = 0; k < 3; k++) { float x = float(k - 1) * 2.4, hgt = k == 1 ? 6.2 : 4.0;
+      vec2 q = p - vec2(x, -3.2); float sd = max(-q.y, max(q.y - hgt, (abs(q.x) - 1.15 * (1.0 - smoothstep(hgt - 1.6, hgt, q.y))) * 0.9));
+      d = min(d, sd); }
+    fill = 1.0 - smoothstep(-aa, aa, d); ink = pen(abs(d), 0.42, aa);
+  } else if (kind == 9) {                                 // standing stones: two upright, one across
+    float d = min(min(max(abs(p.x + 2.2) - 0.9, abs(p.y + 0.4) - 3.0), max(abs(p.x - 2.2) - 0.9, abs(p.y + 0.4) - 3.0)), max(abs(p.x) - 3.4, abs(p.y - 3.2) - 0.7));
+    fill = 1.0 - smoothstep(-aa, aa, d); ink = pen(abs(d), 0.4, aa);
+  } else if (kind == 10) {                                // a flame
+    vec2 q = p - vec2(0.0, -1.0); float d = length(q * vec2(1.0, 0.62)) - 2.6 + max(0.0, q.y) * 0.55 - 0.25 * sin(q.y * 2.0 + q.x);
+    fill = 1.0 - smoothstep(-aa, aa, d); ink = pen(abs(d), 0.42, aa);
+  } else if (kind == 11) {                                // a storm's bolt
+    ink = max(max(pen(seg(p, vec2(1.6, 4.4), vec2(-0.8, 0.4)), 0.55, aa), pen(seg(p, vec2(-0.8, 0.4), vec2(1.2, 0.2)), 0.55, aa)), pen(seg(p, vec2(1.2, 0.2), vec2(-1.4, -4.2)), 0.55, aa));
   } else if (kind == 7) {                                 // a peak, its right flank in shadow
     float l = seg(p, vec2(-6.2, -3.6), vec2(0.0, 4.6)), r = seg(p, vec2(0.0, 4.6), vec2(6.2, -3.6));
     float inside = max(-3.6 - p.y, (abs(p.x) - 6.2 * (4.6 - p.y) / 8.2) * 0.798);
@@ -362,7 +377,7 @@ vec3 country(Ground g, float snow, vec3 w, vec3 wp, float cell, float relief, in
   float lakeShore = stroke(abs(lakeEdge - 4.0 * px), 0.35 * px);
   // the land: flat colours by biome; the heights in tints; the month's snow as a veil, under which the country still shows
   vec4 biome = g.bio >= 0.0 ? texelFetch(uBiome, ivec2(int(g.bio), 0), 0) : vec4(0.82, 0.80, 0.64, 0.0);
-  vec3 base = biome.rgb; int kind = int(biome.a * 255.0 / 30.0 + 0.5);
+  vec3 base = biome.rgb; int kind = int(biome.a * 255.0 / ${DRAWING.signStep.toFixed(1)} + 0.5);
   base = mix(base, vec3(0.80, 0.72, 0.62), 0.45 * high1); base = mix(base, vec3(0.88, 0.84, 0.79), 0.6 * high2);
   base = mix(base, vec3(0.96, 0.96, 0.95), 0.85 * high3);
   base = mix(base, vec3(0.955, 0.965, 0.970), 0.80 * isSnow);
@@ -379,7 +394,7 @@ vec3 country(Ground g, float snow, vec3 w, vec3 wp, float cell, float relief, in
   landc = mix(landc, icec, isIce);
   // the small signs, each decided whole at its foot: peaks on rugged or high ground, and elsewhere what grows there
   float grow = 1.0 + 0.5 * clamp(log2(pxWorld / (150.0 * px)), 0.0, 2.5);
-  float dens = kind == 1 || kind == 2 ? 0.86 : kind == 3 ? 0.62 : kind == 4 ? 0.5 : kind == 5 ? 0.42 : kind == 6 ? 0.36 : 0.0;
+  float dens = kind == 1 || kind == 2 ? 0.86 : kind == 3 ? 0.62 : kind == 4 ? 0.5 : kind == 5 ? 0.42 : kind == 6 ? 0.36 : kind >= 8 ? 0.5 : 0.0;
   vec3 aG, aP; vec2 grows = vec2(0.0), peak = vec2(0.0);
   if (kind > 0) grows = signsNow(w, ex, ny, lat, lon, 15.0 * grow, 7.0, kind, dens, aG);
   if (grows.x + grows.y > 0.0) grows *= signFits(aG, false);
@@ -392,9 +407,18 @@ vec3 country(Ground g, float snow, vec3 w, vec3 wp, float cell, float relief, in
   // the sea in three steps from the stored depth, each with a drawn edge; frozen sea; the old charts' lines along the shore
   vec3 seac = mix(vec3(0.545, 0.792, 0.816), vec3(0.455, 0.716, 0.780), deep);
   seac = mix(seac, vec3(0.71, 0.88, 0.86), shelf);
-  seac = mix(seac, vec3(0.22, 0.42, 0.52), 0.18 * dline * (1.0 - aastep(0.04, g.land)));
+  vec3 lineSea = vec3(0.22, 0.42, 0.52);
+  if (uRealm == 1) {                                      // the Void: night, deeper away from the Realm's shore, with stars
+    seac = mix(mix(vec3(0.145, 0.125, 0.27), vec3(0.085, 0.075, 0.17), deep), vec3(0.25, 0.21, 0.42), shelf);
+    float lv = floor(log2(uPxPerRad / (9.0 * px))), k = exp2(lv);   // a star in some of the boxes of a grid 9 points wide
+    vec3 gs = w * k, box = floor(gs), hs = hash3(box + vec3(5.0, 9.0, 13.0)) * 0.5 + 0.5;
+    float sd = length(gs - (box + 0.15 + 0.7 * vec3(hs.y, hs.z, fract(hs.x * 13.7)))) / k * uPxPerRad;
+    seac = mix(seac, vec3(0.95, 0.92, 1.0), step(0.55, hs.x) * (1.0 - smoothstep(0.5 * px, 1.3 * px, sd)) * 0.85);
+    lineSea = vec3(0.62, 0.56, 0.88);
+  }
+  seac = mix(seac, lineSea, 0.18 * dline * (1.0 - aastep(0.04, g.land)));
   seac = mix(seac, vec3(0.86, 0.92, 0.95), isIce);
-  seac = mix(seac, vec3(0.22, 0.42, 0.52), shore * (1.0 - isIce) * smoothstep(18.0, 34.0, pxCell / px) * smoothstep(0.03, 0.12, g.land));
+  seac = mix(seac, lineSea, shore * (1.0 - isIce) * smoothstep(18.0, 34.0, pxCell / px) * smoothstep(0.03, 0.12, g.land));
   // lakes, with a shore line inside
   vec3 lakec = mix(vec3(0.60, 0.83, 0.84), vec3(0.93, 0.955, 0.962), isIce);
   lakec = mix(lakec, vec3(0.22, 0.42, 0.52), 0.35 * lakeShore * (1.0 - isIce));
@@ -402,6 +426,7 @@ vec3 country(Ground g, float snow, vec3 w, vec3 wp, float cell, float relief, in
   landc = mix(landc, INK, 0.8 * stroke(lakeEdge, 0.7 * px) * isLand);
   vec3 col = mix(seac, landc, isLand);
   col = mix(col, vec3(0.30, 0.45, 0.58), mix(0.8, 0.45, isLand) * stroke(iceEdge, 0.7 * px));
+  if (uRealm == 1) col = mix(col, vec3(0.96, 0.84, 0.52), 0.55 * stroke(coast, 3.0 * px));   // the Realm's shore glows
   return mix(col, INK, 0.92 * stroke(coast, 1.0 * px));
 }
 void main() {
@@ -441,11 +466,11 @@ void main() {
   col *= uFlat == 1 ? 1.0 : mix(0.87, 1.0, aastep(-0.25, lam));
   if (uDark == 1) col *= vec3(0.90, 0.88, 0.84);          // the same sheet under a lamp
   // the paper around the map: the globe's hard shadow on it, and the map's inked edge
-  vec3 paper = uDark == 1 ? vec3(0.150, 0.140, 0.180) : vec3(0.925, 0.893, 0.820);
+  vec3 paper = uDark == 1 || uRealm == 1 ? vec3(0.150, 0.140, 0.180) : vec3(0.925, 0.893, 0.820);
   float thrown = uFlat == 1 ? 0.0 : 1.0 - smoothstep(-0.5, 0.5, (length(q - vec2(0.035, -0.047)) - 1.0) * uPxPerRad);
-  vec3 outc = uDark == 1 ? paper * (1.0 + 0.25 * thrown) : paper * (1.0 - 0.16 * thrown);
+  vec3 outc = uDark == 1 || uRealm == 1 ? paper * (1.0 + 0.25 * thrown) : paper * (1.0 - 0.16 * thrown);
   col = mix(col, outc, smoothstep(-0.5, 0.5, beyond));
-  col = mix(col, uDark == 1 ? vec3(0.62, 0.57, 0.48) : INK, stroke(abs(beyond), 1.7 * px) * 0.95);
+  col = mix(col, uDark == 1 || uRealm == 1 ? vec3(0.62, 0.57, 0.48) : INK, stroke(abs(beyond), 1.7 * px) * 0.95);
   col = uReady == 1 ? col : paper * 0.94;
   vec2 fp = gl_FragCoord.xy;                              // the paper's grain: fibres along it, and fine speckle
   float grain = hash3(vec3(floor(fp), 3.0)).x * 0.014 + noise3(vec3(fp.x * 0.9 / px, fp.y * 0.06 / px, 5.0)).x * 0.012
@@ -500,7 +525,7 @@ void main() {
   // month's snow is drawn faint
   if (beyond > 0.0 || ll.x < 0.5 || blend4(uPos, uNbr, uA, wp, c).w > 0.5) discard;
   float a = (1.0 - smoothstep(vHalf - 0.5, vHalf + 0.5, abs(vSide))) * (1.0 - smoothstep(0.35, 0.6, ll.y)) * (1.0 - 0.6 * step(0.5, snowAt(wp, c)));
-  frag = vec4(0.153, 0.392, 0.522, a);
+  frag = uRealm == 1 ? vec4(0.98, 0.82, 0.42, a) : vec4(0.153, 0.392, 0.522, a);     // in the Realm: rivers of light
 }`;
 
 // ---------------------------------------------------------------- preparing a world for the shaders
@@ -590,7 +615,11 @@ const DRAWN_SIGNS = {
   tropical_dry_forest_savanna: 3, tropical_seasonal_forest_savanna: 3, xerophytic_woods_scrub: 3,
   warm_grass_shrub: 4, cool_grass_shrub: 4, hot_desert: 5, semi_desert: 5, tundra: 6,
 };
-const SIGN_NAMES = ["", "trees", "conifers", "scattered trees and grass", "grass", "sand", "tundra"];
+const SIGN_NAMES = ["", "trees", "conifers", "scattered trees and grass", "grass", "sand", "tundra", "peaks", "crystals", "standing stones", "flames", "storms"];
+Object.assign(DRAWN_SIGNS, { ash_plain: 5, crystal_steppe: 8, cinder_waste: 10, standing_stones: 9, everwood: 2, storm_reach: 11 });
+// The lands of the Realm (the layer realm), in its own colours.
+Object.assign(DRAWN_BIOMES, { void: "#1c1838", ash_plain: "#9a93a6", crystal_steppe: "#a9bfe8", cinder_waste: "#d98a5f",
+  standing_stones: "#c2ae78", everwood: "#5fae86", storm_reach: "#86c8e6", spire: "#f2d27e" });
 // The colours the drawing gives the sea's depths, the heights and the rivers, for the legend (the shaders' own numbers).
 const DRAWN_KEY = {
   shelf: [181, 224, 219], sea: [139, 202, 208], deep: [116, 183, 199], frozenSea: [219, 235, 242], lake: [153, 212, 214],

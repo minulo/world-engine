@@ -2,7 +2,9 @@
 
 **To install, open, close, upgrade or delete it on macOS, Windows or Ubuntu, step by step: [docs/RUNNING.md](docs/RUNNING.md).**
 On Windows and macOS a window, the control panel, does it with buttons and shows whether the engine is running
-(docs/RUNNING.md, "The control panel").
+(docs/RUNNING.md, "The control panel"). On a Mac, double-click `Install World Engine.command` in the `world-engine`
+folder once: it makes the app World Engine, with its icon, in `~/Applications`, puts it in the Dock if you agree and
+opens it; from then on it opens like any app.
 
 A generator for a planet's geography, natural systems and climate, in which every feature follows
 from a stated physical cause. The design is in the design document "World engine design: physical
@@ -202,6 +204,13 @@ not stored; section 33), and draws from those. Over the map lie place names, a c
 seas, highlands, the largest rivers, lakes) is the world's own. On a world with the invented layer magic, a box draws
 its ley lines and wellsprings (section 34).
 
+**A magic system, as a switch.** The control panel's box **Magic** (or `--fantasy enchanted`) builds a world with the
+whole invented magic system: mana, which then changes the world (its heat warms it, tempest mana calls rain over
+land, and where it gathers it works wonders: sky isles, crystal wastes, ember fields, rime groves, storm crowns,
+everbloom, glimmer sea); and **the Realm**, a second land beyond the veil made of the world's mana, with a Void,
+rivers of light and spires, shown in the viewer with the switch **World / The Realm**. Without the box the world is
+the plain world, bit for bit. Every rule of it is invented and says so (docs/BUILD_NOTES.md, section 35).
+
 In the viewer: choose a field, drag to turn the globe, switch to the flat map, play
 the months, and click a cell for its values and its "why" answer. For elevation, ocean_mask, plate_id
 and crust_type a second slider plays the geological history as a film, one picture every 10 My. The fields
@@ -348,6 +357,7 @@ refuses an option it does not know.
     trials/               the two trials of build step 1 and their results
     tools/                development tools
     scripts/              the launchers (run.sh; run.ps1 and run.cmd for Windows) and what the container runs
+    Install World Engine.command   on a Mac, double-click: makes the app World Engine, in the Dock if you agree
     Dockerfile, compose.yaml   the engine in a container
     .github/workflows/    local-run.yml: the launchers, the tests and the server on Linux, macOS and Windows, and Docker
     docs/BUILD_NOTES.md   the state of the build

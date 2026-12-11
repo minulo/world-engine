@@ -23,7 +23,7 @@ const state = {
   mesh: null,                              // where the cells are and which lie next to which (for exact borders and for drawing)
   map: null,                               // what the illustrated look is drawn from, once it has been asked for
   season: false, smooth: false,            // the illustrated look follows the month; the data look blends between cells
-  finer: true, detail: null,               // the illustrated look asks for finer cells close in; and those it holds now
+  finer: true, detail: null, realm: false, maps: null,     // realm: the illustrated look shows the Realm (the layer realm)               // the illustrated look asks for finer cells close in; and those it holds now
 };
 
 // ---------------------------------------------------------------- colour
@@ -168,7 +168,8 @@ function shared(u, w, h, ready) {         // what every program is told before i
   gl.uniform3f(u.uSpace, dark ? 0.02 : 0.043, dark ? 0.027 : 0.059, dark ? 0.043 : 0.09);
   gl.uniform1i(u.uDark, dark ? 1 : 0);
   gl.uniform1i(u.uSnow, state.look === "map" && state.season && state.map ? 1 : 0);
-  const d = state.look === "map" ? state.detail : null;
+  gl.uniform1i(u.uRealm, state.look === "map" && state.realm ? 1 : 0);
+  const d = state.look === "map" && !state.realm ? state.detail : null;
   gl.uniform1i(u.uFine, d ? 1 : 0);
   if (d) { gl.uniform1i(u.uFSize, d.size); gl.uniform3fv(u.uFCentre, d.centre); gl.uniform3fv(u.uFEast, d.east); gl.uniform3fv(u.uFNorth, d.north);
     gl.uniform1f(u.uFHalf, d.half); gl.uniform1f(u.uFCell, d.cell); gl.uniform1f(u.uFIn, d.inner); gl.uniform1f(u.uFOut, d.outer); }
@@ -296,28 +297,59 @@ async function loadMesh() {
   state.mesh = { xyz, nbr, h, cell: sum / n };
 }
 function canDraw() { return !!(looks.map && state.mesh && state.world && state.world.fields.ocean_mask); }
-async function loadMap() {                 // everything the illustrated look is drawn from, asked for once
-  if (state.map) return state.map;
+// The fields each map of the illustrated look is drawn from: the world's, and the Realm's (the invented layer realm).
+const MAP_FIELDS = {
+  world: ["ocean_mask", "height_above_sea", "sea_depth", "elevation", "biome", "lake_fraction", "flow_receiver", "river_discharge", "snow_ice_cover"],
+  realm: ["realm_void", "realm_height", "realm_biome", "realm_receiver", "realm_light"],
+};
+function canRealm() { return !!(state.world && MAP_FIELDS.realm.every((name) => state.world.fields[name])); }
+async function readMap(kind) {             // everything a map is drawn from, asked for once
   const f = state.world.fields, n = state.world.meta.cells;
   const plane = async (name, month) => new Float32Array(await getBuffer("/api/field?" + new URLSearchParams(month ? { name, month } : { name })));
   const one = (name) => f[name] ? plane(name) : null;
   const year = (name) => !f[name] ? null : f[name].shape === "month_cell" ? Promise.all(MONTHS(state.world.meta.months).map((mo) => plane(name, mo))) : plane(name).then((a) => [a]);
-  const [sea, up, depth, elevation, biome, lake, recv, flow, snow] = await Promise.all([one("ocean_mask"), one("height_above_sea"), one("sea_depth"),
-    one("elevation"), one("biome"), one("lake_fraction"), one("flow_receiver"), year("river_discharge"), year("snow_ice_cover")]);
-  const height = new Float32Array(n), ground = new Float32Array(n);     // metres above the sea, below it as less than nothing; and the land's own
-  for (let i = 0; i < n; i++) { height[i] = sea[i] ? -(depth ? depth[i] : 3000) : Math.max(0, up ? up[i] : elevation ? elevation[i] : 0); ground[i] = Math.max(0, height[i]); }
+  let sea, height, biome, lake = null, recv, flow, snow = null, names;
+  if (kind === "realm") {                  // the Void as its sea, and the light as its rivers
+    let rh;
+    [sea, rh, biome, recv, flow] = await Promise.all([one("realm_void"), one("realm_height"), one("realm_biome"), one("realm_receiver"), year("realm_light")]);
+    height = Float32Array.from(rh); names = f.realm_biome.categories;
+  } else {
+    let up, depth, elevation;
+    [sea, up, depth, elevation, biome, lake, recv, flow, snow] = await Promise.all([one("ocean_mask"), one("height_above_sea"), one("sea_depth"),
+      one("elevation"), one("biome"), one("lake_fraction"), one("flow_receiver"), year("river_discharge"), year("snow_ice_cover")]);
+    height = new Float32Array(n);          // metres above the sea, below it as less than nothing
+    for (let i = 0; i < n; i++) height[i] = sea[i] ? -(depth ? depth[i] : 3000) : Math.max(0, up ? up[i] : elevation ? elevation[i] : 0);
+    names = biome ? f.biome.categories : [];
+  }
+  const ground = Float32Array.from(height, (h) => Math.max(0, h));
   const mean = (planes) => { const out = new Float32Array(n); for (const a of planes) for (let i = 0; i < n; i++) out[i] += a[i] / planes.length; return out; };
   const least = (planes) => { const out = new Float32Array(n).fill(Infinity); for (const a of planes) for (let i = 0; i < n; i++) out[i] = Math.min(out[i], a[i]); return out; };
-  const names = biome ? f.biome.categories : [], colours = drawnBiomeColours(names, state.world.colors.biome);
-  const pal = new Uint8Array(Math.max(1, colours.length) * 4); colours.forEach((c, i) => pal.set([c[0], c[1], c[2], c[3] * 30], i * 4));   // the fourth: the biome's sign
-  gl.activeTexture(gl.TEXTURE0 + UNITS.biome); gl.bindTexture(gl.TEXTURE_2D, tex.biome);
-  gl.texImage2D(gl.TEXTURE_2D, 0, gl.RGBA, Math.max(1, colours.length), 1, 0, gl.RGBA, gl.UNSIGNED_BYTE, pal);
+  const colours = drawnBiomeColours(names, state.world.colors[kind === "realm" ? "realm_biome" : "biome"]);
   const flowYear = flow ? mean(flow) : null;
-  state.map = { sea, height, biome, lake, recv, flow, snow, names, colours, ice: names.indexOf("ice"),
-                slope: cellGradients(state.mesh.xyz, state.mesh.nbr, ground), flowYear, snowLeast: snow ? least(snow) : null,
-                top: flowYear ? percentile(Array.from(flowYear).filter((v, i) => !sea[i]), 99.5) : 0, riverCount: 0 };
+  return { kind, sea, height, biome, lake, recv, flow, snow, names, colours, ice: names.indexOf("ice"),
+           slope: cellGradients(state.mesh.xyz, state.mesh.nbr, ground), flowYear, snowLeast: snow ? least(snow) : null,
+           top: flowYear ? percentile(Array.from(flowYear).filter((v, k) => !sea[k]), 99.5) : 0, riverCount: 0 };
+}
+async function loadMap() {                 // the map of the world, or of the Realm, as the switch says
+  const kind = state.realm && canRealm() ? "realm" : "world";
+  state.maps = state.maps || {};
+  if (!state.maps[kind]) state.maps[kind] = await readMap(kind);
+  if (state.map === state.maps[kind]) return state.map;
+  state.map = state.maps[kind];
+  const pal = new Uint8Array(Math.max(1, state.map.colours.length) * 4);
+  state.map.colours.forEach((c, i) => pal.set([c[0], c[1], c[2], c[3] * DRAWING.signStep], i * 4));   // the fourth: the biome's sign
+  gl.activeTexture(gl.TEXTURE0 + UNITS.biome); gl.bindTexture(gl.TEXTURE_2D, tex.biome);
+  gl.texImage2D(gl.TEXTURE_2D, 0, gl.RGBA, Math.max(1, state.map.colours.length), 1, 0, gl.RGBA, gl.UNSIGNED_BYTE, pal);
   redrawMap();
   return state.map;
+}
+async function setRealm(on) {              // the switch between the world and the Realm
+  state.realm = !!on && canRealm();
+  $("seeworld").setAttribute("aria-pressed", String(!state.realm)); $("seerealm").setAttribute("aria-pressed", String(state.realm));
+  document.body.dataset.realm = state.realm ? "1" : "";
+  dropDetail();
+  if (state.look === "map") { $("status").textContent = state.realm ? "crossing the veil…" : ""; await loadMap(); $("status").textContent = ""; mapLegend(); }
+  draw();
 }
 function redrawMap() {                     // the parts of the drawing that follow the month when the seasons are shown
   const m = state.map, n = state.world.meta.cells, rows = Math.ceil(n / DATA_W), mo = state.season ? state.month - 1 : -1;
@@ -350,7 +382,7 @@ function viewOnSphere() {                 // the middle of the view, how far it 
 }
 function dropDetail() { if (state.detail) { state.detail = null; fineRivers.count = 0; detailNote(); draw(); } else detailNote(); }
 function considerDetail() {
-  if (state.look !== "map" || !state.map || !state.mesh || !state.finer) return dropDetail();
+  if (state.look !== "map" || !state.map || !state.mesh || !state.finer || state.realm) return dropDetail();   // (the finer cells are the world's)
   const v = viewOnSphere(); if (!v) return;
   if (v.cellPx < DETAIL.drop || (v.cellPx < DETAIL.from && !state.detail)) return dropDetail();
   const d = state.detail, cell = state.mesh.cell;
@@ -420,8 +452,22 @@ function detailNote(said) {
     `region just now from ${d.worldCells} cells of the world (heights, coast, lakes and rivers; nothing of it is stored). The biomes and the ice are still the world's own cells'.`
     : state.finer ? `Close in (a cell of the world ${DETAIL.from} points wide), the engine works out finer cells for the region in view.` : "");
 }
+function realmLegend(legend) {             // the Realm's key: its lands, the Void, the rivers of light
+  const m = state.map, ul = document.createElement("ul"), here = new Set();
+  for (let i = 0; i < m.biome.length; i++) if (!m.sea[i]) here.add(m.biome[i]);
+  m.names.forEach((name, i) => { if (here.has(i) && name !== "void") ul.append(swatch(m.colours[i], name.replace(/_/g, " "))); });
+  ul.append(swatch([64, 54, 107], "the Void near the Realm's shore"), swatch([37, 32, 69], "the Void"), swatch([22, 19, 43], "the deep Void"),
+            swatch([250, 209, 107], "river of light, wider with the light it carries"));
+  legend.append(ul);
+  const note = document.createElement("p"); note.className = "muted small";
+  note.textContent = "The Realm is invented (the fantasy layer realm): a second land beyond the veil on the same sphere, standing where the world's mana " +
+    "gathers and opening into the Void where there is too little. Its height comes from the mana, its rivers carry the light of the mana made upstream, " +
+    "a spire stands at each wellspring, and its lands follow the aspect of the mana. It claims nothing about any real world.";
+  legend.append(note);
+}
 function mapLegend() {                     // what the colours and lines of the drawing stand for
   const m = state.map, legend = $("legend"); legend.textContent = "";
+  if (m.kind === "realm") { realmLegend(legend); Atlas.legend(legend); return; }
   const ul = document.createElement("ul"), here = new Set();
   if (m.biome) for (let i = 0; i < m.biome.length; i++) if (!m.sea[i]) here.add(m.biome[i]);
   m.names.forEach((name, i) => { if (here.has(i) && name !== "ocean") ul.append(swatch(m.colours[i], name.replace(/_/g, " "))); });
@@ -431,19 +477,12 @@ function mapLegend() {                     // what the colours and lines of the 
   if (m.lake && m.lake.some((v) => v >= 0.5)) ul.append(swatch(K.lake, "lake"));
   ul.append(swatch(K.high1, "above 1,000 m"), swatch(K.high2, "above 2,000 m"), swatch(K.high3, "above 3,000 m"), swatch(K.river, "river, wider with its flow"));
   if (state.season) ul.append(swatch(K.snow, `snow in month ${state.month} (over the country, which still shows)`));
-  if (Atlas.show.magic && Atlas.magic) ul.append(swatch([123, 63, 179], "ley line along a plate boundary (invented)"), swatch([63, 111, 184], "ley line along a great river (invented)"),
-                                               swatch([201, 162, 39], "nexus, where they meet (invented)"), swatch([242, 193, 78], "wellspring, larger with more mana (invented)"));
   legend.append(ul);
   const note = document.createElement("p"); note.className = "muted small";
   note.textContent = "The small signs say what kind of country a place is: trees for forest, a flat-topped tree among tufts for open woodland, " +
     "tufts for grass, dots for sand, short strokes for tundra, peaks where the heights change fast. None of them marks a thing that stands at that spot.";
   legend.append(note);
-  if (Atlas.show.names) {
-    const said = document.createElement("p"); said.className = "muted small";
-    said.textContent = "The names are invented by the viewer from the world's seed: the world holds none. What they name is the world's own: its lands, " +
-      "its open seas (eight cells or more from any land), its highlands above 1,500 m, its largest rivers and its lakes.";
-    legend.append(said);
-  }
+  Atlas.legend(legend);
 }
 async function setLook(look) {
   if (look === "map" && !canDraw()) look = "data";
@@ -693,6 +732,7 @@ function wire() {
   $("smooth").addEventListener("change", (e) => { state.smooth = e.target.checked; draw(); });
   $("season").addEventListener("change", (e) => { state.season = e.target.checked; monthRow(); if (state.map) { redrawMap(); mapLegend(); draw(); } });
   $("finer").addEventListener("change", (e) => { state.finer = e.target.checked; considerDetail.last = null; considerDetail(); });
+  $("seeworld").addEventListener("click", () => setRealm(false)); $("seerealm").addEventListener("click", () => setRealm(true));
   $("names").addEventListener("change", (e) => { Atlas.show.names = e.target.checked; mapLegend(); draw(); });
   $("magic").addEventListener("change", async (e) => {
     $("status").textContent = e.target.checked ? "reading the layer magic…" : "";
@@ -755,6 +795,8 @@ function wire() {
 function place(ll) { return `${Math.abs(ll[0]).toFixed(1)}° ${ll[0] >= 0 ? "N" : "S"}, ${Math.abs(ll[1]).toFixed(1)}° ${ll[1] >= 0 ? "E" : "W"}`; }
 function drawnAt(id) {                     // in the illustrated look: what the cell under the pointer holds of what is drawn
   const m = state.map, h = m.height[id];
+  if (m.kind === "realm") return m.sea[id] ? "the Void (the Realm, invented)" :
+    `${(m.names[m.biome[id]] || "the Realm").replace(/_/g, " ")}, ${fmt(h, "m")} above the Void (the Realm, invented)`;
   if (m.sea[id]) return `sea, ${fmt(-h, "m")} deep`;
   const name = m.biome && m.names[m.biome[id]] ? m.names[m.biome[id]].replace(/_/g, " ") : "land";
   return `${m.lake && m.lake[id] >= 0.5 ? "lake" : name}, ${fmt(h, "m")} above the sea`;
@@ -771,8 +813,8 @@ async function start() {
   const msgs = [...w.notices, ...w.warnings];
   if (looks.failed) msgs.push(`The illustrated look could not be drawn on this graphics card, so the map shows the data look. (${looks.failed})`);
   if (m.fantasy && m.fantasy.length)                        // an invented layer laid over the physics (data/fantasy/)
-    msgs.unshift(`This world carries the invented fantasy layer ${m.fantasy.join(", ")}: the fields it adds follow made-up rules ` +
-                 "and claim nothing about any real world.");
+    msgs.unshift(`This world carries the invented fantasy ${m.fantasy.length > 1 ? "layers" : "layer"} ${m.fantasy.join(", ")}: the fields ` +
+                 `${m.fantasy.length > 1 ? "they add" : "it adds"} follow made-up rules and claim nothing about any real world.`);
   $("month").max = m.months;
   if (w.weather && w.weather.why_not) msgs.push(w.weather.why_not);
   if (w.weather && Object.keys(w.weather.fields).length) {        // the fields of a day join the list: worked out on request
@@ -797,6 +839,7 @@ async function start() {
   if (asked.has("season")) { state.season = true; $("season").checked = true; }
   if (asked.get("finer") === "0") { state.finer = false; $("finer").checked = false; }
   if (asked.get("names") === "0") { Atlas.show.names = false; $("names").checked = false; }
+  if (asked.get("realm") === "1") state.realm = true;
   const hist = w.history || { rounds: [], times_my: [], fields: [] };
   w.history = hist;
   $("frame").max = hist.rounds.length; $("frame").value = hist.rounds.length;
@@ -820,6 +863,9 @@ async function start() {
   try { await loadMesh(); } catch (e) { console.warn("no mesh from the server: the cells' borders follow the grid", e); }
   $("lookrow").hidden = !canDraw();
   $("magicrow").hidden = !Atlas.hasMagic(w);
+  $("realmrow").hidden = !canRealm(); if (!canRealm()) state.realm = false;
+  $("seerealm").setAttribute("aria-pressed", String(state.realm)); $("seeworld").setAttribute("aria-pressed", String(!state.realm));
+  document.body.dataset.realm = state.realm ? "1" : "";
   // the drawing is what a world opens with; a request that names a field (?field=) asks for the data look
   document.body.dataset.look = "data";
   await selectField();
