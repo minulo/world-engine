@@ -174,9 +174,18 @@ function shared(u, w, h, ready) {         // what every program is told before i
   if (d) { gl.uniform1i(u.uFSize, d.size); gl.uniform3fv(u.uFCentre, d.centre); gl.uniform3fv(u.uFEast, d.east); gl.uniform3fv(u.uFNorth, d.north);
     gl.uniform1f(u.uFHalf, d.half); gl.uniform1f(u.uFCell, d.cell); gl.uniform1f(u.uFIn, d.inner); gl.uniform1f(u.uFOut, d.outer); }
 }
-function draw() {
+// While the view moves (a drag, the wheel, a pinch, the arrow keys) it is drawn at most once a frame of the screen,
+// coarser (DRAWING.movingScale); once it rests it is drawn again, sharp. A pointer or a trackpad sends its events faster
+// than the screen shows frames, and drawing the whole map for each of them queued frames that nobody saw.
+function moved() {
+  if (!moved.frame) moved.frame = requestAnimationFrame(() => { moved.frame = 0; draw(true); });
+  clearTimeout(moved.rest);
+  moved.rest = setTimeout(() => { if (moved.frame) { cancelAnimationFrame(moved.frame); moved.frame = 0; } draw(); }, DRAWING.restMs);
+}
+function draw(coarse) {
   if (!prog) return;
-  const dpr = Math.min(window.devicePixelRatio || 1, 2), w = Math.round(canvas.clientWidth * dpr), h = Math.round(canvas.clientHeight * dpr);
+  const sharp = Math.min(window.devicePixelRatio || 1, 2), dpr = coarse === true ? sharp * DRAWING.movingScale : sharp;
+  const w = Math.round(canvas.clientWidth * dpr), h = Math.round(canvas.clientHeight * dpr);
   if (canvas.width !== w || canvas.height !== h) { canvas.width = w; canvas.height = h; }
   gl.viewport(0, 0, w, h);
   gl.bindVertexArray(quad); gl.disable(gl.BLEND);
@@ -700,7 +709,7 @@ function showScale() {                     // a bar of a round number of kilomet
   $("scaletext").textContent = `${km.toLocaleString()} km` + (state.flat ? " north to south" : "");
 }
 // Zoom to `zoom`, keeping the place under a point of the window (cx, cy) under it; without a point, about the middle.
-function zoomTo(zoom, cx, cy) {
+function zoomTo(zoom, cx, cy, gliding) {                // gliding: one of many steps (the wheel, a pinch), drawn as moved()
   const z0 = state.zoom, z1 = Math.max(ZOOM_MIN, Math.min(ZOOM_MAX, zoom));
   if (z1 === z0) return;
   const rect = canvas.getBoundingClientRect(), pointed = cx !== undefined;
@@ -715,7 +724,7 @@ function zoomTo(zoom, cx, cy) {
       state.lon0 += ((before[1] - now[1] + 540) % 360) - 180; state.lat0 = Math.max(-90, Math.min(90, state.lat0 + before[0] - now[0]));
     }
   } else state.zoom = z1;
-  draw();
+  if (gliding) moved(); else draw();
 }
 function wire() {
   $("field").addEventListener("change", (e) => { state.field = e.target.value; state.part = ""; $("part").value = ""; setLook("data"); });
@@ -734,10 +743,17 @@ function wire() {
   $("finer").addEventListener("change", (e) => { state.finer = e.target.checked; considerDetail.last = null; considerDetail(); });
   $("seeworld").addEventListener("click", () => setRealm(false)); $("seerealm").addEventListener("click", () => setRealm(true));
   $("names").addEventListener("change", (e) => { Atlas.show.names = e.target.checked; mapLegend(); draw(); });
-  $("magic").addEventListener("change", async (e) => {
-    $("status").textContent = e.target.checked ? "reading the layer magic…" : "";
-    try { await Atlas.setMagic(e.target.checked, state); } catch (err) { e.target.checked = false; Atlas.show.magic = false; console.error(err); }
-    $("status").textContent = ""; mapLegend(); draw(); });
+  $("magic").addEventListener("change", async (e) => {    // if the layer cannot be read or drawn, the note says why
+    $("status").textContent = e.target.checked ? "reading the layer magic…" : ""; $("magicnote").hidden = true;
+    try { await Atlas.setMagic(e.target.checked, state); }
+    catch (err) { e.target.checked = false; Atlas.show.magic = false; console.error(err);
+      $("magicnote").textContent = `The magic could not be shown: ${err && err.message ? err.message : err}. The browser's console ` +
+        `has the details; please pass them on.`; $("magicnote").hidden = false; }
+    $("status").textContent = ""; mapLegend(); draw();
+    const broke = ["magic", "wonders", "thin places"].map((n) => Overlay.failed.get(n)).find((x) => x);
+    if (e.target.checked && broke) { e.target.checked = false; Atlas.show.magic = false; mapLegend(); draw();
+      $("magicnote").textContent = `The magic could not be drawn: ${broke.message || broke}. The browser's console has the details; please pass them on.`;
+      $("magicnote").hidden = false; } });
   $("zoomin").addEventListener("click", () => zoomTo(state.zoom * 1.6)); $("zoomout").addEventListener("click", () => zoomTo(state.zoom / 1.6));
   $("zoomreset").addEventListener("click", () => setView(state.flat));
   const touching = new Map(); let drag = null, pinch = null;          // one finger or the mouse drags; two fingers pinch
@@ -749,7 +765,7 @@ function wire() {
     else drag = { x: e.clientX, y: e.clientY, moved: false }; });
   canvas.addEventListener("pointermove", (e) => {
     if (touching.has(e.pointerId)) touching.set(e.pointerId, { x: e.clientX, y: e.clientY });
-    if (pinch && touching.size === 2) { const now = spread(); zoomTo(pinch.zoom * now.d / pinch.d, now.x, now.y); return; }
+    if (pinch && touching.size === 2) { const now = spread(); zoomTo(pinch.zoom * now.d / pinch.d, now.x, now.y, true); return; }
     const ll = screenToLatLon(e.clientX, e.clientY);
     if (ll && state.look === "map" && state.map) { const f = fineAt(ll), d = state.detail;
       $("status").textContent = `${place(ll)} · ` + (f < 0 ? drawnAt(cellAt(ll[0], ll[1])) :
@@ -765,7 +781,7 @@ function wire() {
     if (state.flat) { const fit = Math.min(1, canvas.clientWidth / canvas.clientHeight / 2);
       state.panX -= dx * k / fit / 2; state.panY = Math.max(-1, Math.min(1, state.panY + dy * k / fit)); }   // the map spans two units of pan across, one up
     else { state.lon0 -= dx * k * 60; state.lat0 = Math.max(-90, Math.min(90, state.lat0 + dy * k * 60)); }
-    drag.x = e.clientX; drag.y = e.clientY; draw();
+    drag.x = e.clientX; drag.y = e.clientY; moved();
   });
   const lift = (e) => { touching.delete(e.pointerId); if (!touching.size) { canvas.classList.remove("dragging"); pinch = null; } };
   canvas.addEventListener("pointerup", (e) => { const was = drag, pinched = pinch; lift(e);
@@ -774,10 +790,10 @@ function wire() {
   canvas.addEventListener("pointercancel", (e) => { lift(e); drag = null; });
   // the wheel, and a pinch on a trackpad, which most browsers send as the wheel with the control key down
   canvas.addEventListener("wheel", (e) => { e.preventDefault();
-    zoomTo(state.zoom * Math.exp(-e.deltaY * (e.ctrlKey ? 0.012 : 0.0015)), e.clientX, e.clientY); }, { passive: false });
+    zoomTo(state.zoom * Math.exp(-e.deltaY * (e.ctrlKey ? 0.012 : 0.0015)), e.clientX, e.clientY, true); }, { passive: false });
   let gesture = 1;                         // Safari sends a pinch on a trackpad as a gesture of its own
   canvas.addEventListener("gesturestart", (e) => { e.preventDefault(); gesture = state.zoom; });
-  canvas.addEventListener("gesturechange", (e) => { e.preventDefault(); zoomTo(gesture * e.scale, e.clientX, e.clientY); });
+  canvas.addEventListener("gesturechange", (e) => { e.preventDefault(); zoomTo(gesture * e.scale, e.clientX, e.clientY, true); });
   canvas.addEventListener("dblclick", (e) => { e.preventDefault(); zoomTo(state.zoom * (e.shiftKey ? 0.5 : 2), e.clientX, e.clientY); });
   canvas.addEventListener("keydown", (e) => {
     const step = 60 * 2 / canvas.clientHeight / state.zoom, move = { ArrowLeft: [-1, 0], ArrowRight: [1, 0], ArrowUp: [0, 1], ArrowDown: [0, -1] }[e.key];
@@ -785,8 +801,8 @@ function wire() {
     else if (e.key === "-" || e.key === "_") zoomTo(state.zoom / 1.6);
     else if (e.key === "0") setView(state.flat);
     else if (move && state.flat) { const fit = Math.min(1, canvas.clientWidth / canvas.clientHeight / 2);
-      state.panX += move[0] * step / fit / 2; state.panY = Math.max(-1, Math.min(1, state.panY + move[1] * step / fit)); draw(); }
-    else if (move) { state.lon0 += move[0] * step * 60; state.lat0 = Math.max(-90, Math.min(90, state.lat0 + move[1] * step * 60)); draw(); }
+      state.panX += move[0] * step / fit / 2; state.panY = Math.max(-1, Math.min(1, state.panY + move[1] * step / fit)); moved(); }
+    else if (move) { state.lon0 += move[0] * step * 60; state.lat0 = Math.max(-90, Math.min(90, state.lat0 + move[1] * step * 60)); moved(); }
     else return;
     e.preventDefault();
   });

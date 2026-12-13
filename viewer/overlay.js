@@ -87,6 +87,7 @@ const Overlay = (() => {
     else c.arc(v.W / 2, v.H / 2, v.zoom * v.H / 2, 0, 2 * Math.PI);
     c.clip();
   }
+  const failed = new Map();                    // the layers whose last drawing failed: name -> the error
   function redraw() {
     if (!sheet) return;
     const dpr = Math.min(window.devicePixelRatio || 1, 2), W = canvas.clientWidth, H = canvas.clientHeight;
@@ -97,14 +98,15 @@ const Overlay = (() => {
     for (const layer of layers) {
       if (!layer.on(v)) continue;
       ctx.save();
-      try { layer.draw(ctx, v); } catch (e) { console.error(`the layer ${layer.name} of the sheet over the map could not be drawn`, e); }
+      try { layer.draw(ctx, v); failed.delete(layer.name); }
+      catch (e) { failed.set(layer.name, e); console.error(`the layer ${layer.name} of the sheet over the map could not be drawn`, e); }
       ctx.restore();
     }
   }
   return {
     init(element) { sheet = element; ctx = element.getContext("2d"); },
     add(layer) { layers.push(layer); },          // { name, on(view), draw(ctx, view) }
-    layers, view, unit, project, trace, measured, clipToMap, redraw,
+    layers, view, unit, project, trace, measured, clipToMap, redraw, failed,
     get sheet() { return sheet; },
   };
 })();

@@ -12,6 +12,8 @@ import ast
 import json
 import os
 import plistlib
+import random
+import re
 import shlex
 import shutil
 import signal
@@ -35,6 +37,8 @@ MAGIC = "enchanted"                        # the fantasy layer the box "Magic" l
 MAGIC_WORLD = "worlds/first-enchanted.zarr"   # the default world with it, as scripts/run.sh --fantasy enchanted names it
 OLD_MAGIC_WORLD = "worlds/first-magic.zarr"   # the default world of the box before it laid the whole system (layer magic alone)
 ENGINE_WORLDS = (DEFAULT_WORLD, MAGIC_WORLD, OLD_MAGIC_WORLD)   # the worlds the launcher builds by itself: an upgrade deletes them
+SEED_MAX = 999_999_999                         # the panel's seeds: whole numbers from 1 to this, short enough to read and type
+SEED_WORLD = re.compile(r"^worlds/preview-seed([0-9]+)(-[a-z-]+)?\.zarr$")   # a world of a seed, as the launchers name it
 APP_NAME = "World Engine"
 ON_WINDOWS = sys.platform == "win32"
 ON_MAC = sys.platform == "darwin"
@@ -328,28 +332,63 @@ def remove(path, repo=REPO, allowed_outside=()) -> bool:
 
 
 # ---------------------------------------------------------------------------------------------- the launcher
-def launcher_command(port, world, repo=REPO, windows=ON_WINDOWS, fantasy=None) -> list:
+def launcher_command(port, world, repo=REPO, windows=ON_WINDOWS, fantasy=None, seed=None) -> list:
     """The launcher of scripts/ as a person runs it, without a browser: it makes .venv, installs the packages and
     builds the world when they are missing, then serves. The panel repeats none of that. `fantasy` names an invented
-    layer for a world that is built (data/fantasy/: magic); a world that exists is served as it is."""
+    layer for a world that is built (data/fantasy/: magic), and `seed` the seed it is built from (none: the engine's
+    default seed); a world that exists is served as it is."""
     repo = Path(repo)
     if windows:
         shell = shutil.which("powershell") or os.path.join(os.environ.get("SystemRoot", r"C:\Windows"),
                                                            "System32", "WindowsPowerShell", "v1.0", "powershell.exe")
         return [shell, "-NoProfile", "-ExecutionPolicy", "Bypass", "-File", str(repo / "scripts" / "run.ps1"),
-                "-NoBrowser", "-Port", str(port), "-World", str(world)] + (["-Fantasy", fantasy] if fantasy else [])
+                "-NoBrowser", "-Port", str(port), "-World", str(world)] + (["-Fantasy", fantasy] if fantasy else []) + \
+            (["-Seed", str(seed)] if seed is not None else [])
     return ["/bin/sh", str(repo / "scripts" / "run.sh"), "--no-browser", "--port", str(port), "--world", str(world)] + \
-        (["--fantasy", fantasy] if fantasy else [])
+        (["--fantasy", fantasy] if fantasy else []) + (["--seed", str(seed)] if seed is not None else [])
+
+
+def world_for(seed, magic) -> str:
+    """The world the panel names for a seed and the box "Magic", as the launchers name the world they build
+    (scripts/run.sh, run.ps1): without a seed the default world, worlds/first.zarr or worlds/first-enchanted.zarr;
+    with a seed N, worlds/preview-seedN.zarr or worlds/preview-seedN-enchanted.zarr. The name holds the seed, so the
+    panel keeps no seed apart from the world."""
+    if seed is None:
+        return MAGIC_WORLD if magic else DEFAULT_WORLD
+    return f"worlds/preview-seed{seed}" + (f"-{MAGIC}" if magic else "") + ".zarr"
+
+
+def seed_of(world):
+    """The seed in the name of a world of a seed (worlds/preview-seed7.zarr: 7); None for any other world."""
+    m = SEED_WORLD.match(str(world))
+    return int(m.group(1)) if m else None
+
+
+def named_by_panel(world) -> bool:
+    """A world whose name the panel chose (a default world, or a world of a seed), not the person."""
+    return world in ENGINE_WORLDS or seed_of(world) is not None
 
 
 def world_for_magic(world, magic) -> str:
-    """The world the panel names when the box "Magic (invented physics)" is ticked or cleared: the default world moves
-    to the default magic world and back; a world of the person's own choosing stays as it is."""
-    if magic and world in (DEFAULT_WORLD, OLD_MAGIC_WORLD):
-        return MAGIC_WORLD
-    if not magic and world in (MAGIC_WORLD, OLD_MAGIC_WORLD):
-        return DEFAULT_WORLD
-    return world
+    """The world the panel names when the box "Magic (invented physics)" is ticked or cleared: a world the panel named
+    moves to its magic world and back (the default world to worlds/first-enchanted.zarr, a seed's world to the same
+    seed's); a world of the person's own choosing stays as it is."""
+    return world_for(seed_of(world), magic) if named_by_panel(world) else world
+
+
+def check_seed(text):
+    """A seed from the panel's box: None for an empty box (the default world), else a whole number from 1 to SEED_MAX."""
+    t = "" if text is None else str(text).strip()
+    if not t:
+        return None
+    try:
+        seed = int(t)
+    except ValueError:
+        seed = 0
+    if not 1 <= seed <= SEED_MAX:
+        raise ControlError(f"A seed is a whole number from 1 to {SEED_MAX:,}, or nothing for the default world; "
+                           f"{t!r} is not one.")
+    return seed
 
 
 def step_state(line):
@@ -395,7 +434,7 @@ class Status:
         return f"{s // 3600} h {s % 3600 // 60} min"
 
 
-BUTTONS = ("start", "stop", "browser", "upgrade", "rebuild", "reset", "delete", "folder", "install", "copy")
+BUTTONS = ("start", "stop", "browser", "upgrade", "rebuild", "new", "reset", "delete", "folder", "install", "copy")
 
 
 def button_states(st: Status, action=None) -> dict:
@@ -408,7 +447,7 @@ def button_states(st: Status, action=None) -> dict:
     return {"start": idle and st.state in (STOPPED, ERROR) and not st.can_stop,
             "stop": idle and (st.state in (RUNNING, ERROR) or starting) and st.can_stop,
             "browser": st.state == RUNNING,
-            "upgrade": may_change, "rebuild": may_change, "reset": may_change, "delete": may_change,
+            "upgrade": may_change, "rebuild": may_change, "new": may_change, "reset": may_change, "delete": may_change,
             "folder": True, "install": action is None, "copy": True,
             "settings": idle and st.state in (STOPPED, ERROR) and not st.can_stop}
 
@@ -473,14 +512,25 @@ class Controller:
     def magic(self) -> bool:
         return bool(self.settings.get("magic"))
 
-    def set_settings(self, port=None, world=None, magic=None):
+    @property
+    def seed(self):
+        """The seed a world that Start builds is built from: the one in the world's name, or None (the default seed)."""
+        return seed_of(self.world)
+
+    def set_settings(self, port=None, world=None, magic=None, seed=None):
+        """Change the settings. `seed`: a seed (or its text from the panel's box), which chooses that seed's world;
+        "" chooses the default world; None leaves the world as it is."""
+        port = check_port(port) if port is not None else None          # all is checked before anything changes
+        chosen = check_seed(seed) if seed is not None else None
         if port is not None:
-            self.settings["port"] = check_port(port)
+            self.settings["port"] = port
         if world is not None and str(world).strip():
             self.settings["world"] = str(world).strip()
         if magic is not None and bool(magic) != self.magic:
             self.settings["magic"] = bool(magic)
             self.settings["world"] = world_for_magic(self.settings["world"], bool(magic))
+        if seed is not None:
+            self.settings["world"] = world_for(chosen, self.magic)
         try:
             save_settings(self.settings, self.repo)
         except OSError:
@@ -608,7 +658,7 @@ class Controller:
         if probe(port).kind == "other":
             raise ControlError(f"Another program uses port {port}. Close it, or choose another port in the panel.")
         cmd = self._launcher(port, self.world_path()) if callable(self._launcher) else \
-            launcher_command(port, self.world_path(), self.repo, fantasy=MAGIC if self.magic else None)
+            launcher_command(port, self.world_path(), self.repo, fantasy=MAGIC if self.magic else None, seed=self.seed)
         run_dir(self.repo).mkdir(parents=True, exist_ok=True)
         env = {**os.environ, "PYTHONUNBUFFERED": "1", "PYTHONIOENCODING": "utf-8"}
         kwargs = {"creationflags": NO_WINDOW | subprocess.CREATE_NEW_PROCESS_GROUP} if ON_WINDOWS else {"start_new_session": True}
@@ -665,6 +715,16 @@ class Controller:
             return "; ".join(said) or "nothing was running"
         finally:
             self._doing(None)
+
+    def new_seed(self, draw=None) -> int:
+        """A seed for a new planet, drawn at random (by `draw`, a random.Random, for tests): one whose world is not
+        built yet, with Magic as it is now. It changes nothing; set_settings(seed=...) chooses it."""
+        draw = draw or random.SystemRandom()
+        for _ in range(100):
+            seed = draw.randint(1, SEED_MAX)
+            if not self.world_path(world_for(seed, self.magic)).exists():
+                return seed
+        raise ControlError("Could not find a seed whose world is not built yet.")
 
     def stop_if_running(self) -> str:
         if self.child_running() or probe(self.port).kind in ("engine", "busy"):

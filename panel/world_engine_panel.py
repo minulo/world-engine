@@ -47,6 +47,8 @@ HINTS = {"start": "Start the world engine: install it and build the world the fi
          "upgrade": "Fetch the newest code of the version chosen under Settings, and build the default world again with it.",
          "check": "Ask the repository which versions there are now (git fetch). It changes no file of the engine.",
          "rebuild": "Delete the selected world and build it again.",
+         "new": "Build a new planet from a seed drawn at random. The world you have now is kept.",
+         "seed": "The seed of the world that Start builds: on this computer a seed gives the same planet every time. Empty: the default world.",
          "reset": "Delete the environment .venv; the next start installs the packages again.",
          "delete": "Remove the environment, the worlds and the panel's files from this computer.",
          "folder": "Show the world-engine folder.",
@@ -216,6 +218,17 @@ class Panel:
         self.magic_var = tk.BooleanVar(value=self.c.magic)        # the invented layer magic, for a world that is built
         self.magic_box = ttk.Checkbutton(settings, text="Magic: mana, its effects on the world, the Realm (invented)", variable=self.magic_var, command=self.on_magic)
         self.magic_box.grid(row=1, column=2, columnspan=2, sticky="w", pady=(4, 0))
+        ttk.Label(settings, text="Seed").grid(row=1, column=0, sticky="w", pady=(4, 0))
+        self.seed_var = tk.StringVar(value=self._seed_text())      # the seed is in the world's name: one follows the other
+        self.seed_entry = ttk.Entry(settings, textvariable=self.seed_var, width=11)
+        self.seed_entry.grid(row=1, column=1, sticky="w", padx=(6, 18), pady=(4, 0))
+        self.seed_entry.bind("<FocusOut>", lambda e: self.apply_settings(quiet=True))
+        self.seed_entry.bind("<Return>", lambda e: self.apply_settings())
+        self.new_button = ttk.Button(settings, text="New world", command=self.on_new_world)
+        self.new_button.grid(row=1, column=4, sticky="e", pady=(4, 0))
+        for w, name in ((self.seed_entry, "seed"), (self.new_button, "new")):
+            w.bind("<Enter>", lambda e, n=name: self.hint.configure(text=HINTS[n]))
+            w.bind("<Leave>", lambda e: self.hint.configure(text=""))
 
         bar = ttk.Frame(outer)
         bar.grid(row=4, column=0, sticky="ew", pady=(6, 0))
@@ -272,8 +285,9 @@ class Panel:
         allowed = button_states(st, self.action)
         for name, b in self.buttons.items():
             b.state(["!disabled"] if allowed.get(name, True) else ["disabled"])
-        for w in (self.port_entry, self.world_box, self.magic_box):
+        for w in (self.port_entry, self.world_box, self.magic_box, self.seed_entry):
             w.state(["!disabled"] if allowed["settings"] else ["disabled"])
+        self.new_button.state(["!disabled"] if allowed["new"] else ["disabled"])
         for w in (self.version_box, self.check_button):       # a version is chosen for Upgrade, so with Upgrade
             w.state(["!disabled"] if allowed["upgrade"] and self.here is not None else ["disabled"])
         return allowed
@@ -372,15 +386,24 @@ class Panel:
         from tkinter import messagebox
         if not button_states(self.status, self.action)["settings"]:
             return True
+        seed = self.seed_var.get().strip()
+        seed_changed = seed != self._seed_text()      # a seed typed chooses its world; else the world box says which
         try:
-            self.c.set_settings(port=self.port_var.get(), world=self.world_var.get())
+            self.c.set_settings(port=self.port_var.get(), world=None if seed_changed else self.world_var.get(),
+                                seed=seed if seed_changed else None)
         except ControlError as e:
             if not quiet:
                 messagebox.showerror("Settings", str(e), parent=self.root)
             self.port_var.set(str(self.c.port))
+            self.seed_var.set(self._seed_text())
             return False
+        self.world_var.set(self.c.world)
+        self.seed_var.set(self._seed_text())
         self._wake.set()
         return True
+
+    def _seed_text(self) -> str:
+        return "" if self.c.seed is None else str(self.c.seed)
 
     def on_magic(self):
         """The box "Magic": a world built from now on gets the invented magic system (the layer enchanted, with the layers
@@ -390,6 +413,7 @@ class Panel:
             return
         self.c.set_settings(world=self.world_var.get(), magic=self.magic_var.get())
         self.world_var.set(self.c.world)
+        self.seed_var.set(self._seed_text())
         self._wake.set()
 
     # ------------------------------------------------------------------ versions
@@ -520,6 +544,29 @@ class Panel:
             self.c.delete_world()
             self.c.start()
         self.run_action("Rebuild", work)
+
+    def on_new_world(self):
+        """A new planet: a seed drawn at random whose world is not built yet; the engine is stopped, the seed's world is
+        chosen, and Start builds it. The world served until now is kept, and can be chosen again under World."""
+        from tkinter import messagebox
+        seed = self.c.new_seed()
+        world = control.world_for(seed, self.c.magic)
+        if not messagebox.askokcancel(
+                "Build a new world?", f"Build a new planet from the seed {seed}, as {world}?\n\nThe engine is stopped "
+                f"first if it runs. Building it takes one to two minutes{', about three with Magic' if self.c.magic else ''}. "
+                f"The world you have now is kept: choose it again under World to go back to it. Typed under Seed, "
+                f"{seed} builds this planet again on this computer.", parent=self.root):
+            return
+
+        def work():
+            self.c.stop_if_running()
+            self.c.set_settings(seed=seed)
+            self.c.start()
+
+        def done(_):
+            self.world_var.set(self.c.world)
+            self.seed_var.set(self._seed_text())
+        self.run_action("New world", work, done)
 
     def on_reset(self):
         from tkinter import messagebox
@@ -671,6 +718,8 @@ def self_test(root, panel, out=None) -> int:
             want = allowed.get(name, True)
             if shown != want:
                 problems.append(f"{st.state}: the button {name} is {'enabled' if shown else 'disabled'}")
+        if panel.new_button.instate(["disabled"]) == allowed["new"]:
+            problems.append(f"{st.state}: the button New world is {'disabled' if allowed['new'] else 'enabled'}")
         if panel.state_label.cget("text").split(" for ")[0] != st.state:
             problems.append(f"{st.state}: the window says {panel.state_label.cget('text')!r}")
     panel.toggle_details()
@@ -692,6 +741,7 @@ def self_test(root, panel, out=None) -> int:
     if panel.chosen_version() is not other or "Press Upgrade… to switch" not in panel.version_note.cget("text"):
         problems.append(f"the Version box does not say what was chosen: {panel.version_note.cget('text')!r}")
     panel.show_versions(list(seen.values()), here)
+    problems += seed_box_test(root, panel)
     choice = ask_choice(root, "Leave the world engine running?", "(self-test)", ("Keep running", "Stop and quit", "Cancel"),
                         auto="Keep running")
     if choice != "Keep running":
@@ -705,6 +755,35 @@ def self_test(root, panel, out=None) -> int:
     root.after(1000, root.destroy)
     root.mainloop()
     return 0 if not problems else 1
+
+
+def seed_box_test(root, panel) -> list:
+    """The box Seed and the box World follow each other: a seed typed chooses its world, a world chosen shows its seed
+    (or none), and a seed that is not one is refused and taken back. The settings are put back as they were, and
+    nothing is written while it runs."""
+    problems, kept, save = [], dict(panel.c.settings), control.save_settings
+    control.save_settings = lambda *a, **k: None
+    try:
+        panel.render(Status(STOPPED))
+        root.update()
+        panel.seed_var.set("7")
+        panel.apply_settings(quiet=True)
+        if panel.world_var.get() != control.world_for(7, panel.c.magic):
+            problems.append(f"the seed 7 chose the world {panel.world_var.get()!r}")
+        panel.world_var.set("worlds/mine.zarr")
+        panel.apply_settings(quiet=True)
+        if panel.seed_var.get() != "" or panel.c.world != "worlds/mine.zarr":
+            problems.append(f"the world worlds/mine.zarr left the seed {panel.seed_var.get()!r}")
+        panel.seed_var.set("seven")
+        if panel.apply_settings(quiet=True) or panel.seed_var.get() != "" or panel.c.world != "worlds/mine.zarr":
+            problems.append(f"the seed 'seven' was taken: the world is {panel.c.world!r}")
+    finally:
+        control.save_settings = save
+        panel.c.settings.clear()
+        panel.c.settings.update(kept)
+        panel.world_var.set(panel.c.world)
+        panel.seed_var.set(panel._seed_text())
+    return problems
 
 
 def ask_in_terminal(question) -> bool:
