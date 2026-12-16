@@ -20,6 +20,10 @@ const DRAWING = {
   riverParts: 16,                         // a river's way from one cell to the next is drawn in this many straight parts
   riverFloor: 0.004,                      // rivers below this share of the largest flows are not drawn at any zoom
   signStep: 20,                           // a biome's sign is kept in its colour's fourth number, times this (up to 12 kinds)
+  movingScale: 0.5,                       // while the view moves it is drawn with this share of the pixels across (a quarter
+                                          // of them in all), at most once a frame of the screen; the drawing of the signs,
+                                          // ridges and bends costs the same for every pixel, so the frames keep up
+  restMs: 150,                            // the view rests once it has not moved for this long (ms): it is drawn sharp again
   flatEdge: 84,                           // the flat map ends at this latitude, north and south (degrees): beyond it a
                                           // plain latitude-longitude sheet only smears the last cells into streaks
 };

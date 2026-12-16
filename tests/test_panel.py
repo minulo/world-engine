@@ -637,7 +637,7 @@ def test_the_magic_box_names_its_own_world_and_passes_the_layer_to_the_launcher(
     assert "[string]$Fantasy" in run_ps1 and '@("--fantasy", $Fantasy)' in run_ps1 and '("first" + $layer + ".zarr")' in run_ps1
     asked = []
 
-    def launcher(port, world, repo, fantasy=None):
+    def launcher(port, world, repo, fantasy=None, seed=None):
         asked.append((world, fantasy))
         return [sys.executable, "-c", "pass"]
     monkeypatch.setattr(control, "launcher_command", launcher)
@@ -646,6 +646,88 @@ def test_the_magic_box_names_its_own_world_and_passes_the_layer_to_the_launcher(
     c.start()
     c.wait_running(30)
     assert asked == [(tmp_path / "worlds" / "mine.zarr", "enchanted")]
+
+
+def test_a_seed_chooses_its_world_as_the_launchers_name_it_and_reaches_the_launcher(tmp_path, run_dir, monkeypatch):
+    """The box "Seed" and the button "New world": a seed N chooses worlds/preview-seedN.zarr (with Magic,
+    worlds/preview-seedN-enchanted.zarr), the names scripts/run.sh and run.ps1 give the world they build from a seed;
+    the seed is read back from the world's name; an empty box is the default world; and Start passes the seed to the
+    launcher (--seed, -Seed), which builds the world from it."""
+    assert control.world_for(None, False) == control.DEFAULT_WORLD and control.world_for(None, True) == control.MAGIC_WORLD
+    assert control.world_for(7, False) == "worlds/preview-seed7.zarr"
+    assert control.world_for(7, True) == "worlds/preview-seed7-enchanted.zarr"
+    assert [control.seed_of(w) for w in ("worlds/preview-seed7.zarr", "worlds/preview-seed7-enchanted.zarr",
+                                         "worlds/first.zarr", "worlds/mine.zarr", "worlds/preview-seed7.zarr.partial")] == [7, 7, None, None, None]
+    run_sh, run_ps1 = ((ROOT / "scripts" / name).read_text(encoding="utf-8") for name in ("run.sh", "run.ps1"))
+    assert "WORLD=worlds/$PROFILE${SEED:+-seed$SEED}${FANTASY:+-$FANTASY}.zarr" in run_sh and '${SEED:+--seed "$SEED"}' in run_sh
+    assert '("$BuildProfile" + $(if ($Seed) { "-seed$Seed" } else { "" }) + $layer + ".zarr")' in run_ps1
+    assert '@("--seed", $Seed)' in run_ps1
+
+    c = control.Controller(tmp_path)
+    c.set_settings(seed="7")
+    assert c.world == "worlds/preview-seed7.zarr" and c.seed == 7
+    c.set_settings(magic=True)
+    assert c.world == "worlds/preview-seed7-enchanted.zarr" and c.seed == 7
+    assert control.Controller(tmp_path).seed == 7                       # kept, in the world's name
+    c.set_settings(seed="")
+    assert c.world == control.MAGIC_WORLD and c.seed is None
+    c.set_settings(world="worlds/mine.zarr")
+    assert c.seed is None
+    c.set_settings(seed=" 12 ")                                         # a seed typed chooses its world, whatever was chosen
+    assert c.world == "worlds/preview-seed12-enchanted.zarr"
+    c.set_settings(world="worlds/preview-seed5.zarr")                   # a seed's world chosen in the list: its seed
+    assert c.seed == 5
+
+    posix = control.launcher_command(8765, tmp_path / "w.zarr", tmp_path, windows=False, seed=7)
+    win = control.launcher_command(8765, tmp_path / "w.zarr", tmp_path, windows=True, seed=7)
+    assert posix[-2:] == ["--seed", "7"] and win[-2:] == ["-Seed", "7"]
+    plain = control.launcher_command(8765, tmp_path / "w.zarr", tmp_path, windows=False) + \
+        control.launcher_command(8765, tmp_path / "w.zarr", tmp_path, windows=True)
+    assert "--seed" not in plain and "-Seed" not in plain
+    asked = []
+
+    def launcher(port, world, repo, fantasy=None, seed=None):
+        asked.append((world, fantasy, seed))
+        return [sys.executable, "-c", "pass"]
+    monkeypatch.setattr(control, "launcher_command", launcher)
+    c.set_settings(port=free_port(), seed="41", magic=False)
+    c.start()
+    c.wait_running(30)
+    assert asked == [(tmp_path / "worlds" / "preview-seed41.zarr", None, 41)]
+
+
+def test_a_seed_that_is_not_one_is_refused_and_changes_nothing(tmp_path, run_dir):
+    c = control.Controller(tmp_path)
+    c.set_settings(port=9001, seed="7")
+    for bad in ("seven", "0", "-3", "7.5", str(control.SEED_MAX + 1)):
+        with pytest.raises(control.ControlError, match="A seed is a whole number"):
+            c.set_settings(port=9002, seed=bad)
+        assert c.world == "worlds/preview-seed7.zarr" and c.port == 9001        # neither the seed nor the port changed
+    assert control.check_seed("") is None and control.check_seed(None) is None and control.check_seed(str(control.SEED_MAX)) == control.SEED_MAX
+
+
+def test_a_new_world_draws_a_seed_whose_world_is_not_built_yet(tmp_path, run_dir):
+    """The button "New world" asks for a seed: drawn at random, never one whose world is built already (with Magic as
+    it is), and choosing it is left to set_settings; when every seed drawn is taken, it says so."""
+    c = control.Controller(tmp_path)
+
+    class Draws:                                                        # the seeds it is given, in turn
+        def __init__(self, *seeds):
+            self.seeds = list(seeds)
+
+        def randint(self, lo, hi):
+            assert (lo, hi) == (1, control.SEED_MAX)
+            return self.seeds.pop(0) if len(self.seeds) > 1 else self.seeds[0]
+    (tmp_path / "worlds" / "preview-seed3.zarr").mkdir(parents=True)
+    assert c.new_seed(Draws(3, 3, 8)) == 8 and c.world == control.DEFAULT_WORLD     # 3 is built: skipped; nothing chosen
+    c.set_settings(magic=True)
+    assert c.new_seed(Draws(3)) == 3                                    # with Magic, seed 3's world is another, not built
+    c.set_settings(magic=False)
+    with pytest.raises(control.ControlError, match="Could not find a seed"):
+        c.new_seed(Draws(3))                                            # every seed drawn has its world built already
+    assert 1 <= c.new_seed() <= control.SEED_MAX
+    st = control.Status(control.STOPPED)
+    assert control.button_states(st)["new"] == control.button_states(st)["rebuild"] and "new" in control.BUTTONS
 
 
 def test_the_worlds_of_the_dropdown(tmp_path):

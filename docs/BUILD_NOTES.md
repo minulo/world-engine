@@ -4635,3 +4635,48 @@ the logs are in `handoff/linux_icon/`].
 - A person's list of favourites changed by hand, by an administrator's lock on the key, or over SSH: the first two
   were not tried; for the last, the test with a `gsettings` that changes nothing stands in.
 - The specifications' text, as said above.
+
+## 39. A smoother map, a magic box that says what went wrong, and a new planet from the panel (2026-12-13)
+
+The owner reported three things on a Mac: the map lagged while the signs (trees, peaks, grass) were shown, the viewer's
+box "Magic on the map" did nothing, and there was no way to make a new map without a terminal.
+
+- **The lag.** The signs, the ridges and the bends of the illustrated look are worked out for every pixel, so a frame
+  costs in proportion to the pixels drawn: on a Retina screen about 2.6 million for a map 1,740 by 1,492 [MEASURED in
+  headless Chromium at a device pixel ratio of 2: 13.2 s for the first frame, which compiles the shaders, then about
+  4.6 s a frame, drawn in software without a graphics card; only the proportions carry over to a real one]. And the
+  viewer drew the whole map at once for every move of the pointer and every step of the wheel, which a pointer or a
+  trackpad sends faster than the screen shows frames, so frames queued that nobody saw. Now a move asks for a frame
+  (`moved()` in `viewer/viewer.js`): at most one a frame of the screen, drawn with half the pixels across
+  (`DRAWING.movingScale`, a quarter of them in all), and once the view has rested for `DRAWING.restMs` (150 ms) it is
+  drawn again sharp. A single step (a button, a double-click, the + key) is drawn sharp at once.
+- **The magic box.** It worked in the one browser tried [MEASURED: headless Chromium, the default world with the layer
+  magic], so what failed on the owner's Mac is not known. Two failures were silent: when the layer could not be read,
+  the box cleared itself without a word; when its marks could not be drawn, the sheet over the map logged the error to
+  the console and the box stayed ticked over a map without marks. Both now say so under the box, with the error's text
+  (`#magicnote`); the sheet over the map remembers which of its layers failed (`Overlay.failed`).
+- **A new planet.** The panel has a box **Seed** and a button **New world**. The seed is kept in the world's name, as
+  the launchers name the world they build from a seed (`worlds/preview-seedN.zarr`, with Magic
+  `worlds/preview-seedN-enchanted.zarr`), so no setting can disagree with the world; Start passes the seed to the
+  launcher (`--seed`, `-Seed`). **New world** draws a seed at random whose world is not built yet, stops the engine
+  and starts it. A seed that is not a whole number from 1 to 999,999,999 is refused, and nothing changes.
+
+### 39.1 Checked
+
+- `tests/test_panel.py`: a seed chooses its world as both launchers name it, is read back from the name, reaches the
+  launcher on Start, and an empty box is the default world; seeds that are not seeds are refused and change neither
+  the world nor the port given with them; a new seed is never one whose world is built, and when every seed drawn is
+  taken, the panel says so; the button New world is enabled exactly when Rebuild world is.
+- The window's self-test (under Xvfb, Tk 8.6.14) shows every state with the button New world enabled as it should be,
+  and types a seed, chooses a world and types a seed that is not one, then puts the settings back without writing them.
+- In headless Chromium, on the default world with the layer magic [MEASURED]: 30 moves of the pointer at once drew
+  nothing at once, then one frame of 470 by 670 pixels while moving and one of 940 by 1,340 at rest; 20 steps of the
+  wheel at once drew the same two frames; the button + drew one sharp frame at once; the box "Magic on the map" drew
+  its marks with no note, and with its marks made to fail, and then its layer made to fail to load, it cleared itself
+  and said why each time.
+
+### 39.2 Not checked
+
+- How much smoother it is on a Mac with a graphics card, and in Safari: neither can be run here.
+- Why the magic box failed on the owner's Mac: the note will now say.
+
