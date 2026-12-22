@@ -338,10 +338,12 @@ def test_the_server_gives_a_table_whole_and_refuses_one_the_world_does_not_hold(
     assert json.loads(get(base + "/api/world")[0])["tables"] == ["toy_items"]
     table = json.loads(get(base + "/api/table?name=toy_items")[0])
     assert table == {"name": "toy_items", "rows": 2, "columns": {"item": [0, 1], "value": [1.0, 2.5], "ok": [True, False]}}
-    for q in ("/api/table?name=no_such_table", "/api/table"):
-        with pytest.raises(urllib.error.HTTPError) as err:
-            get(base + q)
-        assert err.value.code in (400, 404)
+    with pytest.raises(urllib.error.HTTPError) as err:
+        get(base + "/api/table?name=no_such_table")
+    assert err.value.code in (400, 404) and "the world holds no table named no_such_table" in json.loads(err.value.read())["error"]
+    with pytest.raises(urllib.error.HTTPError) as err:
+        get(base + "/api/table")
+    assert err.value.code in (400, 404)
 
 
 def test_the_flat_map_runs_from_180_west_to_180_east_and_from_the_north_down(toy_store, toy_served):
