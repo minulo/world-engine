@@ -44,6 +44,9 @@ body[data-look=map] #status { color: #2b2333; text-shadow: 0 0 3px #f3ecdc, 0 0 
 #scalebar { display: block; height: 6px; border: 1.5px solid currentColor; border-top: 0; box-sizing: border-box; }
 body[data-look=map] #scale { color: #2b2333; text-shadow: 0 0 3px #f3ecdc, 0 0 3px #f3ecdc; font-weight: 600; }
 label.check { font-weight: 400; display: block; margin: 8px 0 0; font-size: 14px; }
+/* What the page hides stays hidden: a rule above that sets `display` (label.check, .row) would otherwise outrank the
+   browser's own rule for the attribute `hidden`, and a row hidden for this world would show all the same. */
+[hidden] { display: none !important; }
 label.check input { margin: 0 6px 0 0; vertical-align: -2px; }
 body[data-look=map] #smoothrow, body[data-look=map] #fielddesc, body[data-look=map] #partrow, body[data-look=map] #historyrow,
 body[data-look=map] #dayrow, body[data-look=map] #modelbox { display: none; }
