@@ -726,6 +726,16 @@ function zoomTo(zoom, cx, cy, gliding) {                // gliding: one of many 
   } else state.zoom = z1;
   if (gliding) moved(); else draw();
 }
+// The box "Trade on the map" (a world with the layer economy): its towns and ways of trade, read from the world's tables
+// when first asked for. If they cannot be read, the note under the box says why.
+async function showTrade(on) {
+  $("trade").checked = on; $("tradenote").hidden = true;
+  if (on) $("status").textContent = "reading the towns and the ways of trade…";
+  try { await Atlas.setTrade(on, state, getJSON); }
+  catch (err) { $("trade").checked = false; Atlas.show.trade = false; console.error(err);
+    $("tradenote").textContent = `The trade could not be shown: ${err && err.message ? err.message : err}.`; $("tradenote").hidden = false; }
+  $("status").textContent = ""; mapLegend(); draw();
+}
 function wire() {
   $("field").addEventListener("change", (e) => { state.field = e.target.value; state.part = ""; $("part").value = ""; setLook("data"); });
   $("part").addEventListener("change", (e) => { state.part = e.target.value; selectField(); });
@@ -754,6 +764,7 @@ function wire() {
     if (e.target.checked && broke) { e.target.checked = false; Atlas.show.magic = false; mapLegend(); draw();
       $("magicnote").textContent = `The magic could not be drawn: ${broke.message || broke}. The browser's console has the details; please pass them on.`;
       $("magicnote").hidden = false; } });
+  $("trade").addEventListener("change", (e) => showTrade(e.target.checked));
   $("zoomin").addEventListener("click", () => zoomTo(state.zoom * 1.6)); $("zoomout").addEventListener("click", () => zoomTo(state.zoom / 1.6));
   $("zoomreset").addEventListener("click", () => setView(state.flat));
   const touching = new Map(); let drag = null, pinch = null;          // one finger or the mouse drags; two fingers pinch
@@ -879,6 +890,7 @@ async function start() {
   try { await loadMesh(); } catch (e) { console.warn("no mesh from the server: the cells' borders follow the grid", e); }
   $("lookrow").hidden = !canDraw();
   $("magicrow").hidden = !Atlas.hasMagic(w);
+  $("traderow").hidden = !Atlas.hasTrade(w);
   $("realmrow").hidden = !canRealm(); if (!canRealm()) state.realm = false;
   $("seerealm").setAttribute("aria-pressed", String(state.realm)); $("seeworld").setAttribute("aria-pressed", String(!state.realm));
   document.body.dataset.realm = state.realm ? "1" : "";
@@ -886,6 +898,7 @@ async function start() {
   document.body.dataset.look = "data";
   await selectField();
   if ((asked.get("look") || (asked.has("field") ? "data" : "map")) === "map" && canDraw()) await setLook("map");
+  if (Atlas.hasTrade(w)) await showTrade(asked.get("trade") !== "0");     // a world built with the layer economy opens with its trade shown
   $("status").textContent = "";
   window.viewerReady = true;
 }

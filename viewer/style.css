@@ -67,7 +67,7 @@ summary { cursor: pointer; font-weight: 600; }
 #why li { margin-bottom: 6px; }
 #why .push { color: var(--warn-ink); background: var(--warn-bg); padding: 2px 4px; border-radius: 4px; }
 #why .notice { background: var(--warn-bg); color: var(--warn-ink); padding: 6px 8px; border-radius: 6px; margin: 6px 0; }
-#magicnote { background: var(--warn-bg); color: var(--warn-ink); padding: 6px 8px; border-radius: 6px; margin: 6px 0; }
+#magicnote, #tradenote { background: var(--warn-bg); color: var(--warn-ink); padding: 6px 8px; border-radius: 6px; margin: 6px 0; }
 table { border-collapse: collapse; width: 100%; font-size: 13px; }
 th, td { text-align: left; padding: 3px 4px; border-bottom: 1px solid var(--line); vertical-align: top; }
 td.num { font-variant-numeric: tabular-nums; }

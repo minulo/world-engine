@@ -1,0 +1,793 @@
+# The fantasy layer "economy": people, goods and trade, laid over the world the physics made. It needs no other layer.
+#
+# Off unless asked for: `python -m worldengine build --fantasy economy`, `scripts/run.sh --fantasy economy`,
+# `scripts\run.cmd -Fantasy economy`, or the control panel's box "Trade". The layer only adds to the parameter files, and
+# it reads the world without changing it: its three processes run once, after the climate has settled, so a world built
+# with it is the plain world, bit for bit, with the layer's fields beside it.
+#
+# [INVENTED] marks a rule of the layer: made up, not a claim about any real world. The engine's physics holds no people;
+# this layer puts some on the world. Every constant below is one. A "load" is the layer's measure of goods, about a tonne;
+# a "mark" is its money. The model, with its equations, is in docs/BUILD_NOTES.md, section 40.
+about: "People, goods and trade: what land and water could yield of grain, herds, fish, timber, salt and ore, from the world's own climate, soils, rocks, rivers and seas; people where that feeds them, and market towns where the most are within reach of each other and of water; for each good a supply that rises with its price and a demand that falls with it; carriage that costs least by sea, more by river and most over land; and trade between towns that sets every town's price where its market clears. Invented: a rule of this layer is no claim about any real world."
+adds:
+  models:
+    shared:
+      economy_goods:                             # the goods, and how each answers to its price [INVENTED, all]. need_per_person: loads a
+                                                 #  person wants in a year at the reference price; price: that reference, marks a load;
+                                                 #  supply_elasticity, demand_elasticity: supply rises as price^the first, demand falls as
+                                                 #  price^-the second; bulk: how much dearer its carriage is than a load of grain's
+        grain:  {need_per_person: 0.20, price: 10.0, supply_elasticity: 0.5, demand_elasticity: 0.4, bulk: 1.0}
+        herds:  {need_per_person: 0.04, price: 30.0, supply_elasticity: 0.5, demand_elasticity: 0.8, bulk: 0.6}
+        fish:   {need_per_person: 0.03, price: 20.0, supply_elasticity: 0.6, demand_elasticity: 0.8, bulk: 1.2}
+        timber: {need_per_person: 0.30, price: 4.0, supply_elasticity: 0.8, demand_elasticity: 0.6, bulk: 2.0}
+        salt:   {need_per_person: 0.005, price: 60.0, supply_elasticity: 1.0, demand_elasticity: 0.3, bulk: 0.7}
+        ore:    {need_per_person: 0.010, price: 80.0, supply_elasticity: 0.7, demand_elasticity: 0.7, bulk: 1.4}
+        wares:  {need_per_person: 0.020, price: 150.0, supply_elasticity: 0.6, demand_elasticity: 1.0, bulk: 0.3}
+    slots:
+      Harvest:
+        implementation: worldengine.processes.harvest_land_and_sea:LandAndSeaHarvest
+        standing: Invented
+        model: "Invented: what land and water could yield in a year. Plants grow with the water they transpire; grain needs fertile soil, warm months, flat ground and land that can be ploughed; herds need pasture and timber needs woods, each by the biome; fish come from the seas beside a cell, richer where water wells up and poorer under ice, and from its lakes and river; salt from the sea on dry coasts and from the pans of dry land; ore by the kind of rock, more where fire has brought it up and the ground is cut open."
+        ignores: "Everything real: the layer is invented. Within its own rules: how people farm (fallow, irrigation, terraces), the seasons of a harvest, fish stocks that are fished out, ores as single lodes, and soils worn by use."
+        wrong_where: "Everywhere, as a claim about any real world: it is not one. Within its own rules a cell is one place, 220 km across on the preview mesh, and its yield is the mean of all that land."
+        writes: [grain_yield, herds_yield, fish_yield, timber_yield, salt_yield, ore_yield]
+        constants:                               # [INVENTED, all]
+          growth_reference_mm: 700.0             # plants grow as 1 - exp(-E / this), E the year's evapotranspiration in mm [INVENTED]
+          land_use:                              # by biome: the share that can be ploughed, how good its pasture is, how much of it
+                                                 #  is woods to fell (each 0 to 1) [INVENTED, all]
+            ocean: [0, 0, 0]
+            ice: [0, 0, 0]
+            tropical_rain_forest: [0.25, 0.1, 1.0]
+            tropical_seasonal_forest: [0.4, 0.2, 0.8]
+            tropical_dry_forest_savanna: [0.45, 0.6, 0.35]
+            warm_mixed_forest: [0.55, 0.25, 0.7]
+            temperate_deciduous_forest: [0.6, 0.3, 0.7]
+            cool_mixed_forest: [0.45, 0.25, 0.8]
+            cool_conifer_forest: [0.25, 0.15, 0.9]
+            taiga: [0.08, 0.1, 0.8]
+            cold_mixed_forest: [0.2, 0.15, 0.8]
+            cold_deciduous_forest: [0.1, 0.1, 0.7]
+            xerophytic_woods_scrub: [0.3, 0.6, 0.15]
+            warm_grass_shrub: [0.5, 1.0, 0.03]
+            cool_grass_shrub: [0.5, 1.0, 0.03]
+            tundra: [0.0, 0.3, 0.0]
+            hot_desert: [0.03, 0.1, 0.0]
+            semi_desert: [0.1, 0.4, 0.02]
+            polar_desert: [0.0, 0.05, 0.0]
+          grain:
+            full_loads_km2: 10.0                 # at full growth on the best soil, warm all year, flat, all of it ploughed [INVENTED]
+            warm_from_c: 5.0                     # a month counts for crops from this mean temperature [INVENTED]
+            slope_reference: 0.004               # a slope of this much halves the yield [INVENTED; the 90th percentile of the default
+                                                 #  world's land: docs/BUILD_NOTES.md, section 40]
+          herds:
+            full_loads_km2: 1.2                  # at full growth on the best pasture [INVENTED]
+          timber:
+            full_loads_km2: 15.0                 # at full growth, all of it woods [INVENTED]
+          fish:
+            sea_loads_km2: 0.8                   # per km² of a cell whose every neighbour is open sea of richness 1 [INVENTED]
+            upwelling_gain: 1.0                  # a sea is richer by this for each reference of water welling up [INVENTED]
+            upwelling_reference_m_day: 0.25      # [INVENTED; the 90th percentile of the default world's sea]
+            lake_loads_km2: 1.0                  # per km² of a cell wholly under a lake [INVENTED]
+            river_loads_km2: 0.15                # per km² beside a river of boundless discharge [INVENTED]
+            river_half_m3_s: 2000.0              # ... half of it beside a river that carries this [INVENTED]
+          salt:
+            coast_loads_km2: 1.2                 # per km² of a wholly arid cell whose every neighbour is sea [INVENTED]
+            pan_loads_km2: 0.40                  # per km² of wholly arid land, from its salt pans [INVENTED]
+            pan_from_aridity: 0.75               # ... where the aridity is at least this [INVENTED]
+          ore:
+            loads_km2_by_rock:                   # [INVENTED, all]
+              ocean_floor_basalt: 0.015
+              volcanic_arc: 0.16
+              young_fold_belt: 0.11
+              rift_basin: 0.06
+              old_mountain_roots: 0.05
+              stable_platform: 0.01
+            volcanism_gain: 1.0                  # the yield is doubled at the volcanism index 1 [INVENTED]
+            rugged_floor: 0.5                    # level ground yields this share of what the most cut-open ground does [INVENTED]
+            slope_reference: 0.004               # ... and a slope of this much lies halfway between [INVENTED]
+      Settlement:
+        implementation: worldengine.processes.settlement_food:FoodSettlement
+        standing: Invented
+        model: "Invented: people live where land and water feed them, as many as the grain, herds and fish of a cell feed; a market town stands in each cell whose draw (its people, counted more on a sea coast and on a great river) is the largest within reach, and holds a share of the cell's people."
+        ignores: "Everything real: the layer is invented. Within its own rules: history (people are where the land would feed them now), cities fed from afar, towns sited for defence, faith or a mine, and every people's own ways."
+        wrong_where: "Everywhere, as a claim about any real world: it is not one. Within its own rules a cell holds one town at most; on the preview mesh a town is the chief town of a country 220 km across."
+        writes: [population_density, town_population, "table:towns"]
+        constants:                               # [INVENTED, all]
+          food_value: {grain: 1.0, herds: 1.5, fish: 1.2}     # what a load of each feeds, in loads of grain [INVENTED]
+          food_per_person: 0.3                   # loads of grain, or their worth, that a person eats in a year [INVENTED]
+          fill: 0.55                             # the land is peopled to this share of what it feeds [INVENTED]
+          least_people_km2: 0.05                 # land that feeds fewer is empty [INVENTED]
+          towns:
+            coast_gain: 0.5                      # a cell on a sea coast draws this much more than its people alone [INVENTED]
+            river_gain: 1.0                      # ... and this much more beside a river of boundless discharge [INVENTED]
+            river_half_m3_s: 3000.0              # ... half of it beside a river that carries this [INVENTED]
+            spacing_cells: 2                     # a town stands where the draw is the largest within this many cells around [INVENTED]
+            base_share: 0.10                     # the townsfolk are this share of the cell's people, times the access [INVENTED]
+            largest_share: 0.40                  # ... and never more than this share [INVENTED]
+            least_townsfolk: 5000.0              # a place with fewer is no market town [INVENTED]
+            most: 400                            # the largest towns are kept where there would be more [INVENTED]
+      Trade:
+        implementation: worldengine.processes.trade_markets:MarketTrade
+        standing: Invented
+        model: "Invented: each settled cell trades at the market town cheapest to reach, where carriage costs a share of the value for every kilometre, least by sea, more by river, most over land and rough or steep country; a cell's supply of a good rises with its price and its demand falls; a cell that sells gets its town's price less the carriage, one that buys pays it more; between towns merchants carry a good from the cheaper to the dearer while the gap is more than the carriage, the more the larger the gap; and each town's price is the one at which its market clears."
+        ignores: "Everything real: the layer is invented. Within its own rules: money, credit, tolls, wars and rulers; that upstream is harder than downstream; winds and currents; the seasons; stocks; work as a thing with a price; and every good beyond the layer's seven."
+        wrong_where: "Everywhere, as a claim about any real world: it is not one. Within its own rules a market area is a handful of cells, each 220 km across on the preview mesh, and a price is flat inside a cell."
+        writes: [market, market_markup, chief_export, trade_traffic, grain_supply, grain_demand, grain_price, herds_supply, herds_demand, herds_price, fish_supply, fish_demand, fish_price, timber_supply, timber_demand, timber_price, salt_supply, salt_demand, salt_price, ore_supply, ore_demand, ore_price, wares_supply, wares_demand, wares_price,
+                 "table:markets", "table:trade_routes", "table:route_steps"]
+        constants:                               # [INVENTED, all]
+          worked_half_people_km2: 2.0            # people work the share d / (d + this) of what their land could yield, d their
+                                                 #  number per km² [INVENTED]
+          wares_per_townsperson: 1.0             # loads of wares a townsperson makes in a year, at the reference price [INVENTED]
+          eagerness: 20.0                        # between two towns merchants carry this many average towns' demand of a good for each
+                                                 #  unit by which the gap in the ln of its price exceeds the carriage [INVENTED]
+          carriage:                              # the cost of a way, in the ln of the price of a load of bulk 1 [INVENTED, all]
+            land_per_1000_km: 0.4                # over smooth level land
+            river_per_1000_km: 0.15              # along a river
+            sea_per_1000_km: 0.05                # over open sea
+            port: 0.04                           # once, between land and sea
+            slope_reference: 0.004               # a slope of this much doubles the cost over land
+            river_from_m3_s: 500.0               # a river carries goods where its mean discharge is at least this
+            no_way: 50.0                         # between towns that no open way joins (ice): a cost no gap in price reaches
+            rough_by_biome:                      # how much dearer the country makes carriage over land [INVENTED, all]
+              ocean: 1.0
+              ice: 4.0
+              tropical_rain_forest: 1.6
+              tropical_seasonal_forest: 1.4
+              tropical_dry_forest_savanna: 1.1
+              warm_mixed_forest: 1.2
+              temperate_deciduous_forest: 1.2
+              cool_mixed_forest: 1.3
+              cool_conifer_forest: 1.4
+              taiga: 1.5
+              cold_mixed_forest: 1.4
+              cold_deciduous_forest: 1.5
+              xerophytic_woods_scrub: 1.1
+              warm_grass_shrub: 1.0
+              cool_grass_shrub: 1.0
+              tundra: 1.6
+              hot_desert: 1.5
+              semi_desert: 1.2
+              polar_desert: 2.5
+          solver:
+            tolerance: 1.0e-6                    # a town's market counts as cleared when its imbalance is under this share of an
+                                                 #  average town's demand [INVENTED]
+            most_steps: 200                      # Newton's steps at most; a market that has not cleared by then is noted [INVENTED]
+            widest_ln_price: 8.0                 # no price is looked for beyond e^+-this of its reference [INVENTED]
+          routes:
+            least_share_of_largest: 0.02         # the table of route steps holds the ways of the trades that carry at least this share
+                                                 #  of the largest trade between two towns [INVENTED]
+  fields:
+    fields:
+      grain_yield:
+        {family: "Economy (invented)", unit: "loads/km²/yr", shape: cell, kind: number, range: [0, 1.0e+6],
+         description: "Invented, the fantasy layer economy: what this land or its waters could yield of grain in a year, per km² of the cell, if people worked all of it."}
+      herds_yield:
+        {family: "Economy (invented)", unit: "loads/km²/yr", shape: cell, kind: number, range: [0, 1.0e+6],
+         description: "Invented, the fantasy layer economy: what this land or its waters could yield of herds (meat, hides and wool) in a year, per km² of the cell, if people worked all of it."}
+      fish_yield:
+        {family: "Economy (invented)", unit: "loads/km²/yr", shape: cell, kind: number, range: [0, 1.0e+6],
+         description: "Invented, the fantasy layer economy: what this land or its waters could yield of fish in a year, per km² of the cell, if people worked all of it."}
+      timber_yield:
+        {family: "Economy (invented)", unit: "loads/km²/yr", shape: cell, kind: number, range: [0, 1.0e+6],
+         description: "Invented, the fantasy layer economy: what this land or its waters could yield of timber in a year, per km² of the cell, if people worked all of it."}
+      salt_yield:
+        {family: "Economy (invented)", unit: "loads/km²/yr", shape: cell, kind: number, range: [0, 1.0e+6],
+         description: "Invented, the fantasy layer economy: what this land or its waters could yield of salt in a year, per km² of the cell, if people worked all of it."}
+      ore_yield:
+        {family: "Economy (invented)", unit: "loads/km²/yr", shape: cell, kind: number, range: [0, 1.0e+6],
+         description: "Invented, the fantasy layer economy: what this land or its waters could yield of ore in a year, per km² of the cell, if people worked all of it."}
+      population_density:
+        {family: "Economy (invented)", unit: "people/km²", shape: cell, kind: number, range: [0, 1.0e+6],
+         description: "Invented, the fantasy layer economy: the people the cell's grain, herds and fish feed, per km²; none on land that feeds too few, on ice and at sea. A town's people are counted in their cell."}
+      town_population:
+        {family: "Economy (invented)", unit: people, shape: cell, kind: number, range: [0, 1.0e+10],
+         description: "Invented, the fantasy layer economy: the townsfolk of the market town in this cell; nothing where no town stands. A town stands where the draw of a cell's people, counted more on a coast and a great river, is the largest within reach."}
+      market:
+        {family: "Economy (invented)", unit: index, shape: cell, kind: index,
+         description: "Invented, the fantasy layer economy: the cell of the market town this cell trades at, the town cheapest to reach; -1 where nobody lives or no open way leads to a town."}
+      market_markup:
+        {family: "Economy (invented)", unit: "share of the price", shape: cell, kind: number, range: [0, 1.0e+9], allow_missing: true,
+         description: "Invented, the fantasy layer economy: what carriage between this cell and its market town adds to the price of a load of grain, as a share of the price (bulkier goods pay more, finer ones less); no value where the cell has no market."}
+      chief_export:
+        {family: "Economy (invented)", unit: category, shape: cell, kind: category,
+         categories: [none, grain, herds, fish, timber, salt, ore, wares],
+         colors: ["#3a3a44", "#e3b23c", "#b5651d", "#3b8ea5", "#2d6a4f", "#e9ecef", "#8d99ae", "#c1121f"],
+         description: "Invented, the fantasy layer economy: the good this cell sells most of, by value: what it offers beyond what its own people want, at its price; none where it sells nothing."}
+      trade_traffic:
+        {family: "Economy (invented)", unit: "loads/yr", shape: cell, kind: number, range: [0, 1.0e+15],
+         description: "Invented, the fantasy layer economy: the loads of every good that pass through this cell in a year: the trade between towns on its cheapest way, and what each cell sells and buys on its way to and from its town."}
+      grain_supply:
+        {family: "Economy (invented)", unit: "loads/km²/yr", shape: cell, kind: number, range: [0, 1.0e+9],
+         description: "Invented, the fantasy layer economy: the grain this cell offers in a year at its price, per km²: what its people work of what the land could yield, more at a higher price."}
+      grain_demand:
+        {family: "Economy (invented)", unit: "loads/km²/yr", shape: cell, kind: number, range: [0, 1.0e+9],
+         description: "Invented, the fantasy layer economy: the grain the people of this cell want in a year at its price, per km²: less at a higher price."}
+      grain_price:
+        {family: "Economy (invented)", unit: "marks/load", shape: cell, kind: number, range: [0, 1.0e+12], allow_missing: true,
+         description: "Invented, the fantasy layer economy: the price of a load of grain in this cell: its market town's price, less the carriage where the cell sells, plus it where it buys, and its own where it does neither; no value where the cell has no market or nobody on this world offers the good."}
+      herds_supply:
+        {family: "Economy (invented)", unit: "loads/km²/yr", shape: cell, kind: number, range: [0, 1.0e+9],
+         description: "Invented, the fantasy layer economy: the herds (meat, hides and wool) this cell offers in a year at its price, per km²: what its people work of what the land could yield, more at a higher price."}
+      herds_demand:
+        {family: "Economy (invented)", unit: "loads/km²/yr", shape: cell, kind: number, range: [0, 1.0e+9],
+         description: "Invented, the fantasy layer economy: the herds (meat, hides and wool) the people of this cell want in a year at its price, per km²: less at a higher price."}
+      herds_price:
+        {family: "Economy (invented)", unit: "marks/load", shape: cell, kind: number, range: [0, 1.0e+12], allow_missing: true,
+         description: "Invented, the fantasy layer economy: the price of a load of herds (meat, hides and wool) in this cell: its market town's price, less the carriage where the cell sells, plus it where it buys, and its own where it does neither; no value where the cell has no market or nobody on this world offers the good."}
+      fish_supply:
+        {family: "Economy (invented)", unit: "loads/km²/yr", shape: cell, kind: number, range: [0, 1.0e+9],
+         description: "Invented, the fantasy layer economy: the fish this cell offers in a year at its price, per km²: what its people work of what the land could yield, more at a higher price."}
+      fish_demand:
+        {family: "Economy (invented)", unit: "loads/km²/yr", shape: cell, kind: number, range: [0, 1.0e+9],
+         description: "Invented, the fantasy layer economy: the fish the people of this cell want in a year at its price, per km²: less at a higher price."}
+      fish_price:
+        {family: "Economy (invented)", unit: "marks/load", shape: cell, kind: number, range: [0, 1.0e+12], allow_missing: true,
+         description: "Invented, the fantasy layer economy: the price of a load of fish in this cell: its market town's price, less the carriage where the cell sells, plus it where it buys, and its own where it does neither; no value where the cell has no market or nobody on this world offers the good."}
+      timber_supply:
+        {family: "Economy (invented)", unit: "loads/km²/yr", shape: cell, kind: number, range: [0, 1.0e+9],
+         description: "Invented, the fantasy layer economy: the timber this cell offers in a year at its price, per km²: what its people work of what the land could yield, more at a higher price."}
+      timber_demand:
+        {family: "Economy (invented)", unit: "loads/km²/yr", shape: cell, kind: number, range: [0, 1.0e+9],
+         description: "Invented, the fantasy layer economy: the timber the people of this cell want in a year at its price, per km²: less at a higher price."}
+      timber_price:
+        {family: "Economy (invented)", unit: "marks/load", shape: cell, kind: number, range: [0, 1.0e+12], allow_missing: true,
+         description: "Invented, the fantasy layer economy: the price of a load of timber in this cell: its market town's price, less the carriage where the cell sells, plus it where it buys, and its own where it does neither; no value where the cell has no market or nobody on this world offers the good."}
+      salt_supply:
+        {family: "Economy (invented)", unit: "loads/km²/yr", shape: cell, kind: number, range: [0, 1.0e+9],
+         description: "Invented, the fantasy layer economy: the salt this cell offers in a year at its price, per km²: what its people work of what the land could yield, more at a higher price."}
+      salt_demand:
+        {family: "Economy (invented)", unit: "loads/km²/yr", shape: cell, kind: number, range: [0, 1.0e+9],
+         description: "Invented, the fantasy layer economy: the salt the people of this cell want in a year at its price, per km²: less at a higher price."}
+      salt_price:
+        {family: "Economy (invented)", unit: "marks/load", shape: cell, kind: number, range: [0, 1.0e+12], allow_missing: true,
+         description: "Invented, the fantasy layer economy: the price of a load of salt in this cell: its market town's price, less the carriage where the cell sells, plus it where it buys, and its own where it does neither; no value where the cell has no market or nobody on this world offers the good."}
+      ore_supply:
+        {family: "Economy (invented)", unit: "loads/km²/yr", shape: cell, kind: number, range: [0, 1.0e+9],
+         description: "Invented, the fantasy layer economy: the ore this cell offers in a year at its price, per km²: what its people work of what the land could yield, more at a higher price."}
+      ore_demand:
+        {family: "Economy (invented)", unit: "loads/km²/yr", shape: cell, kind: number, range: [0, 1.0e+9],
+         description: "Invented, the fantasy layer economy: the ore the people of this cell want in a year at its price, per km²: less at a higher price."}
+      ore_price:
+        {family: "Economy (invented)", unit: "marks/load", shape: cell, kind: number, range: [0, 1.0e+12], allow_missing: true,
+         description: "Invented, the fantasy layer economy: the price of a load of ore in this cell: its market town's price, less the carriage where the cell sells, plus it where it buys, and its own where it does neither; no value where the cell has no market or nobody on this world offers the good."}
+      wares_supply:
+        {family: "Economy (invented)", unit: "loads/km²/yr", shape: cell, kind: number, range: [0, 1.0e+9],
+         description: "Invented, the fantasy layer economy: the wares (what townsfolk make) this cell offers in a year at its price, per km²: what its townsfolk make, more at a higher price."}
+      wares_demand:
+        {family: "Economy (invented)", unit: "loads/km²/yr", shape: cell, kind: number, range: [0, 1.0e+9],
+         description: "Invented, the fantasy layer economy: the wares (what townsfolk make) the people of this cell want in a year at its price, per km²: less at a higher price."}
+      wares_price:
+        {family: "Economy (invented)", unit: "marks/load", shape: cell, kind: number, range: [0, 1.0e+12], allow_missing: true,
+         description: "Invented, the fantasy layer economy: the price of a load of wares (what townsfolk make) in this cell: its market town's price, less the carriage where the cell sells, plus it where it buys, and its own where it does neither; no value where the cell has no market or nobody on this world offers the good."}
+  tables:
+    tables:
+      towns:
+        description: "Invented, the fantasy layer economy: one row per market town, the largest first: its cell, where it lies, its townsfolk, the people of its cell and the cell's access to water that carries goods (1: none)."
+        columns: {cell: int32, latitude: float64, longitude: float64, townsfolk: float64, people_of_cell: float64, access: float64}
+      markets:
+        description: "Invented, the fantasy layer economy: one row per market town, in the order of the table of towns: its cell, the number of cells that trade at it and their people; and for each good its price in the town (marks a load), what the cells of its market offer and want in a year (loads), and what the town sells to other towns less what it buys from them (loads a year)."
+        columns: {cell: int32, cells: int32, people: float64,
+                  grain_price: float64, grain_supply: float64, grain_demand: float64, grain_sold: float64,
+                  herds_price: float64, herds_supply: float64, herds_demand: float64, herds_sold: float64,
+                  fish_price: float64, fish_supply: float64, fish_demand: float64, fish_sold: float64,
+                  timber_price: float64, timber_supply: float64, timber_demand: float64, timber_sold: float64,
+                  salt_price: float64, salt_supply: float64, salt_demand: float64, salt_sold: float64,
+                  ore_price: float64, ore_supply: float64, ore_demand: float64, ore_sold: float64,
+                  wares_price: float64, wares_supply: float64, wares_demand: float64, wares_sold: float64}
+      trade_routes:
+        description: "Invented, the fantasy layer economy: one row per good carried from one town to another: the two towns (rows of the table of towns), the good (its place in the layer's list: grain, herds, fish, timber, salt, ore, wares, from 0), the loads carried in a year, and what the carriage adds to the good's price as a share of it."
+        columns: {from_town: int32, to_town: int32, good: int16, loads: float64, markup: float64}
+      route_steps:
+        description: "Invented, the fantasy layer economy: the ways of the larger trades between towns, one row per cell of each way in the order it is travelled: the way's number, its two towns (rows of the table of towns), the step, the cell, and the loads of every good carried along it in a year."
+        columns: {route: int32, from_town: int32, to_town: int32, step: int32, cell: int32, loads: float64}
+
+  explanations:
+    Harvest:
+      grain_yield:
+        says: "By the invented rules of the layer economy, this land could yield {value} of grain: plants grow at {growth} of their fullest on the water they transpire here, the soil holds {fertility} of the best soil's fertility, {warm} of the months are warm enough for crops, the slope leaves {flat} of a level field's yield, and {arable} of land of this biome can be ploughed."
+        follows: [evapotranspiration, soil_fertility, surface_temperature]
+        drivers:
+          growth: {unit: percent_from_share}
+          fertility: {unit: percent_from_share}
+          warm: {unit: percent_from_share}
+          flat: {unit: percent_from_share}
+          arable: {unit: percent_from_share}
+          land: {names: [land, sea_or_ice]}
+        cases:
+          - when: {land: sea_or_ice}
+            says: "By the invented rules of the layer economy, no grain grows here: the cell is sea, or land under ice all year."
+            follows: [ocean_mask, snow_ice_cover]
+      herds_yield:
+        says: "By the invented rules of the layer economy, this land could yield {value} of herds (meat, hides and wool): plants grow at {growth} of their fullest on the water they transpire here, and land of this biome is pasture worth {pasture} of the best."
+        follows: [evapotranspiration, biome]
+        drivers:
+          growth: {unit: percent_from_share}
+          pasture: {unit: percent_from_share}
+          land: {names: [land, sea_or_ice]}
+        cases:
+          - when: {land: sea_or_ice}
+            says: "By the invented rules of the layer economy, no herds graze here: the cell is sea, or land under ice all year."
+            follows: [ocean_mask, snow_ice_cover]
+      timber_yield:
+        says: "By the invented rules of the layer economy, this land could yield {value} of timber: plants grow at {growth} of their fullest on the water they transpire here, and {woods} of land of this biome is woods to fell."
+        follows: [evapotranspiration, biome]
+        drivers:
+          growth: {unit: percent_from_share}
+          woods: {unit: percent_from_share}
+          land: {names: [land, sea_or_ice]}
+        cases:
+          - when: {land: sea_or_ice}
+            says: "By the invented rules of the layer economy, no timber is felled here: the cell is sea, or land under ice all year."
+            follows: [ocean_mask, snow_ice_cover]
+      fish_yield:
+        says: "By the invented rules of the layer economy, this cell could land {value} of fish, the sum of:"
+        says_zero: "By the invented rules of the layer economy, no fish is landed here: the cell has no open sea beside it, no lake and no river, or it is sea or ice itself."
+        form: sum
+        drivers:
+          sea: {says: "{v} from the seas beside it ({sea_share} of its neighbours are sea, of richness {richness} against 1 for open sea where no water wells up)", follows: [upwelling, snow_ice_cover]}
+          lake: {says: "{v} from its lakes", follows: [lake_fraction]}
+          river: {says: "{v} from its river", follows: [river_discharge]}
+          sea_share: {unit: percent_from_share, aside: true}
+          richness: {unit: "", aside: true}
+      salt_yield:
+        says: "By the invented rules of the layer economy, this cell could make {value} of salt (the aridity here is {aridity}: the share of the air's demand for water that the rain does not meet), the sum of:"
+        says_zero: "By the invented rules of the layer economy, no salt is made here: the rain meets the air's demand for water too nearly to dry brine, or the cell is sea or ice."
+        form: sum
+        drivers:
+          coast: {says: "{v} boiled from the sea ({sea_share} of its neighbours are sea)", follows: [precipitation, potential_evapotranspiration]}
+          pan: {says: "{v} dug from the salt pans of its dry land", follows: [precipitation, potential_evapotranspiration]}
+          aridity: {unit: percent_from_share, aside: true}
+          sea_share: {unit: percent_from_share, aside: true}
+      ore_yield:
+        says: "By the invented rules of the layer economy, this ground could yield {value} of ore:"
+        follows: [rock_type]
+        drivers:
+          rock:
+            names: [ocean_floor_basalt, volcanic_arc, young_fold_belt, rift_basin, old_mountain_roots, stable_platform]
+            says: "its rock is {v}, which sets the yield; the volcanism index here is {volcanism}, and fire brings ore up; and the ground is cut open to {rugged} of the most rugged"
+            follows: [rock_type, volcanism, slope]
+          volcanism: {unit: "", aside: true}
+          rugged: {unit: percent_from_share, aside: true}
+    Settlement:
+      population_density:
+        says: "By the invented rules of the layer economy, {value} live here, as many as the cell's food feeds, the sum of:"
+        says_zero: "By the invented rules of the layer economy, nobody lives here:"
+        form: sum
+        drivers:
+          grain: {says: "its grain feeds {v}", follows: [grain_yield]}
+          herds: {says: "its herds feed {v}", follows: [herds_yield]}
+          fish: {says: "its fish feed {v}", follows: [fish_yield]}
+          settled:
+            names: [settled, too_little_food, sea]
+            says_by:
+              too_little_food: "the land feeds fewer than the layer's least for settled land"
+              sea: "the cell is sea"
+            follows_by:
+              too_little_food: [grain_yield, herds_yield, fish_yield]
+              sea: [ocean_mask]
+      town_population:
+        says: "By the invented rules of the layer economy, a market town of {value} stands here: the cell holds {people}, its access to water that carries goods is {access} (1: none; more on a sea coast and beside a great river), and {share} of its people are townsfolk. Its draw, its people times that access, is the largest within the layer's spacing of towns."
+        follows: [population_density, river_discharge]
+        drivers:
+          people: {unit: people}
+          access: {unit: ""}
+          share: {unit: percent_from_share}
+          town: {names: [no_town, town]}
+        cases:
+          - when: {town: no_town}
+            says: "By the invented rules of the layer economy, no market town stands here: the draw of this cell (its {people}, times its access to water, {access}) is not the largest within the layer's spacing of towns, or its town would hold fewer than the layer's least."
+            follows: [population_density]
+    Trade:
+      market:
+        says: "By the invented rules of the layer economy, this cell trades at the market town in cell {value} (-1: at none):"
+        drivers:
+          rule:
+            names: [own_town, cheapest_town, no_people, cut_off]
+            says_by:
+              own_town: "the town stands in this cell"
+              cheapest_town: "of all the towns, that one is the cheapest to carry goods to and from"
+              no_people: "nobody lives here"
+              cut_off: "no open way leads from here to any town"
+            follows_by:
+              own_town: [town_population]
+              cheapest_town: [market_markup]
+              no_people: [population_density]
+              cut_off: [snow_ice_cover]
+          town: {cell: true}
+      market_markup:
+        says: "By the invented rules of the layer economy, carriage between this cell and its market town adds {value} to the price of a load of grain:"
+        says_missing: "By the invented rules of the layer economy, this cell has no market town, and no carriage to one:"
+        unit: percent_from_share
+        drivers:
+          rule:
+            names: [own_town, cheapest_town, no_people, cut_off]
+            says_by:
+              own_town: "the town stands in this cell"
+              cheapest_town: "the cheapest way to its town is the sum of its stretches: by sea the least, along a river more, over land the most, and more again over rough country and steep ground, with a port's cost at each coast"
+              no_people: "nobody lives here"
+              cut_off: "no open way leads from here to any town"
+            follows_by:
+              own_town: [town_population]
+              cheapest_town: [market, slope]
+              no_people: [population_density]
+              cut_off: [snow_ice_cover]
+          town: {cell: true}
+      chief_export:
+        says: "By the invented rules of the layer economy, the good this cell sells most of, by value, is {value}:"
+        drivers:
+          rule:
+            names: [none, grain, herds, fish, timber, salt, ore, wares]
+            says_by:
+              none: "it sells nothing: of every good its people want at least what the cell offers, or nobody lives here"
+              grain: "of grain it offers more than its own people want, and what is left over is worth the most at its price"
+              herds: "of herds it offers more than its own people want, and what is left over is worth the most at its price"
+              fish: "of fish it offers more than its own people want, and what is left over is worth the most at its price"
+              timber: "of timber it offers more than its own people want, and what is left over is worth the most at its price"
+              salt: "of salt it offers more than its own people want, and what is left over is worth the most at its price"
+              ore: "of ore it offers more than its own people want, and what is left over is worth the most at its price"
+              wares: "of wares it offers more than its own people want, and what is left over is worth the most at its price"
+            follows_by:
+              grain: [grain_supply, grain_demand, grain_price]
+              herds: [herds_supply, herds_demand, herds_price]
+              fish: [fish_supply, fish_demand, fish_price]
+              timber: [timber_supply, timber_demand, timber_price]
+              salt: [salt_supply, salt_demand, salt_price]
+              ore: [ore_supply, ore_demand, ore_price]
+              wares: [wares_supply, wares_demand, wares_price]
+      trade_traffic:
+        says: "By the invented rules of the layer economy, {value} of goods pass through this cell, the sum of:"
+        says_zero: "By the invented rules of the layer economy, no goods pass through this cell: it lies on no way between two towns that trade, and on no settled cell's way to its town."
+        form: sum
+        drivers:
+          towns: {says: "{v} between towns that trade, whose cheapest way leads through here", follows: [market_markup]}
+          own: {says: "{v} that settled cells sell and buy, on their way to and from their market town", follows: [market]}
+      grain_supply:
+        says: "By the invented rules of the layer economy, this cell offers {value} of grain: its people would work {offer} of what its land could yield at the reference price, and a higher price draws out more; the price here is {price}."
+        says_zero: "By the invented rules of the layer economy, this cell offers no grain:"
+        follows: [grain_yield, population_density, grain_price]
+        drivers:
+          offer: {unit: "loads/km²/yr"}
+          price: {unit: "marks/load", aside: true}
+          part:
+            names: [sells, buys, keeps, no_market, not_traded]
+        cases:
+          - when: {part: no_market}
+            says: "By the invented rules of the layer economy, this cell offers no grain: nobody lives here, or no open way leads to a market town."
+            follows: [market]
+          - when: {part: not_traded}
+            says: "By the invented rules of the layer economy, this cell offers no grain: no settled cell of this world does, and the good has no market."
+            follows: [grain_yield, population_density]
+      grain_demand:
+        says: "By the invented rules of the layer economy, the people of this cell want {value} of grain: {people} live here, each wants the layer's need at the reference price, and a higher price makes them want less; the price here is {price}."
+        follows: [population_density, grain_price]
+        drivers:
+          people: {unit: "people/km²"}
+          price: {unit: "marks/load", aside: true}
+          part:
+            names: [sells, buys, keeps, no_market, not_traded]
+        cases:
+          - when: {part: no_market}
+            says: "By the invented rules of the layer economy, nobody here wants grain: nobody lives here, or no open way leads to a market town."
+            follows: [market]
+          - when: {part: not_traded}
+            says: "By the invented rules of the layer economy, the people here go without grain: no settled cell of this world offers it, and it has no market."
+            follows: [population_density]
+      grain_price:
+        says: "By the invented rules of the layer economy, grain costs {value} here:"
+        says_missing: "By the invented rules of the layer economy, grain has no price here:"
+        drivers:
+          part:
+            names: [sells, buys, keeps, no_market, not_traded]
+            says_by:
+              sells: "this cell offers more than its people want and sells the rest at its market town, where the price is {town_price}; the seller bears the carriage, {markup} of the price"
+              buys: "the people here want more than the cell offers and buy the rest at its market town, where the price is {town_price}; the buyer bears the carriage, {markup} of the price"
+              keeps: "at this price the cell's own supply meets its own demand, and the price at its market town, {town_price}, is not far enough from it to pay the carriage either way ({markup} of the price)"
+              no_market: "nobody lives here, or no open way leads to a market town"
+              not_traded: "no settled cell of this world offers it"
+            follows_by:
+              sells: [grain_supply, market_markup]
+              buys: [grain_demand, market_markup]
+              keeps: [grain_supply, grain_demand]
+              no_market: [market]
+          town_price: {unit: "marks/load", aside: true}
+          markup: {unit: percent_from_share, aside: true}
+      herds_supply:
+        says: "By the invented rules of the layer economy, this cell offers {value} of herds: its people would work {offer} of what its land could yield at the reference price, and a higher price draws out more; the price here is {price}."
+        says_zero: "By the invented rules of the layer economy, this cell offers no herds:"
+        follows: [herds_yield, population_density, herds_price]
+        drivers:
+          offer: {unit: "loads/km²/yr"}
+          price: {unit: "marks/load", aside: true}
+          part:
+            names: [sells, buys, keeps, no_market, not_traded]
+        cases:
+          - when: {part: no_market}
+            says: "By the invented rules of the layer economy, this cell offers no herds: nobody lives here, or no open way leads to a market town."
+            follows: [market]
+          - when: {part: not_traded}
+            says: "By the invented rules of the layer economy, this cell offers no herds: no settled cell of this world does, and the good has no market."
+            follows: [herds_yield, population_density]
+      herds_demand:
+        says: "By the invented rules of the layer economy, the people of this cell want {value} of herds: {people} live here, each wants the layer's need at the reference price, and a higher price makes them want less; the price here is {price}."
+        follows: [population_density, herds_price]
+        drivers:
+          people: {unit: "people/km²"}
+          price: {unit: "marks/load", aside: true}
+          part:
+            names: [sells, buys, keeps, no_market, not_traded]
+        cases:
+          - when: {part: no_market}
+            says: "By the invented rules of the layer economy, nobody here wants herds: nobody lives here, or no open way leads to a market town."
+            follows: [market]
+          - when: {part: not_traded}
+            says: "By the invented rules of the layer economy, the people here go without herds: no settled cell of this world offers it, and it has no market."
+            follows: [population_density]
+      herds_price:
+        says: "By the invented rules of the layer economy, herds costs {value} here:"
+        says_missing: "By the invented rules of the layer economy, herds has no price here:"
+        drivers:
+          part:
+            names: [sells, buys, keeps, no_market, not_traded]
+            says_by:
+              sells: "this cell offers more than its people want and sells the rest at its market town, where the price is {town_price}; the seller bears the carriage, {markup} of the price"
+              buys: "the people here want more than the cell offers and buy the rest at its market town, where the price is {town_price}; the buyer bears the carriage, {markup} of the price"
+              keeps: "at this price the cell's own supply meets its own demand, and the price at its market town, {town_price}, is not far enough from it to pay the carriage either way ({markup} of the price)"
+              no_market: "nobody lives here, or no open way leads to a market town"
+              not_traded: "no settled cell of this world offers it"
+            follows_by:
+              sells: [herds_supply, market_markup]
+              buys: [herds_demand, market_markup]
+              keeps: [herds_supply, herds_demand]
+              no_market: [market]
+          town_price: {unit: "marks/load", aside: true}
+          markup: {unit: percent_from_share, aside: true}
+      fish_supply:
+        says: "By the invented rules of the layer economy, this cell offers {value} of fish: its people would work {offer} of what its land could yield at the reference price, and a higher price draws out more; the price here is {price}."
+        says_zero: "By the invented rules of the layer economy, this cell offers no fish:"
+        follows: [fish_yield, population_density, fish_price]
+        drivers:
+          offer: {unit: "loads/km²/yr"}
+          price: {unit: "marks/load", aside: true}
+          part:
+            names: [sells, buys, keeps, no_market, not_traded]
+        cases:
+          - when: {part: no_market}
+            says: "By the invented rules of the layer economy, this cell offers no fish: nobody lives here, or no open way leads to a market town."
+            follows: [market]
+          - when: {part: not_traded}
+            says: "By the invented rules of the layer economy, this cell offers no fish: no settled cell of this world does, and the good has no market."
+            follows: [fish_yield, population_density]
+      fish_demand:
+        says: "By the invented rules of the layer economy, the people of this cell want {value} of fish: {people} live here, each wants the layer's need at the reference price, and a higher price makes them want less; the price here is {price}."
+        follows: [population_density, fish_price]
+        drivers:
+          people: {unit: "people/km²"}
+          price: {unit: "marks/load", aside: true}
+          part:
+            names: [sells, buys, keeps, no_market, not_traded]
+        cases:
+          - when: {part: no_market}
+            says: "By the invented rules of the layer economy, nobody here wants fish: nobody lives here, or no open way leads to a market town."
+            follows: [market]
+          - when: {part: not_traded}
+            says: "By the invented rules of the layer economy, the people here go without fish: no settled cell of this world offers it, and it has no market."
+            follows: [population_density]
+      fish_price:
+        says: "By the invented rules of the layer economy, fish costs {value} here:"
+        says_missing: "By the invented rules of the layer economy, fish has no price here:"
+        drivers:
+          part:
+            names: [sells, buys, keeps, no_market, not_traded]
+            says_by:
+              sells: "this cell offers more than its people want and sells the rest at its market town, where the price is {town_price}; the seller bears the carriage, {markup} of the price"
+              buys: "the people here want more than the cell offers and buy the rest at its market town, where the price is {town_price}; the buyer bears the carriage, {markup} of the price"
+              keeps: "at this price the cell's own supply meets its own demand, and the price at its market town, {town_price}, is not far enough from it to pay the carriage either way ({markup} of the price)"
+              no_market: "nobody lives here, or no open way leads to a market town"
+              not_traded: "no settled cell of this world offers it"
+            follows_by:
+              sells: [fish_supply, market_markup]
+              buys: [fish_demand, market_markup]
+              keeps: [fish_supply, fish_demand]
+              no_market: [market]
+          town_price: {unit: "marks/load", aside: true}
+          markup: {unit: percent_from_share, aside: true}
+      timber_supply:
+        says: "By the invented rules of the layer economy, this cell offers {value} of timber: its people would work {offer} of what its land could yield at the reference price, and a higher price draws out more; the price here is {price}."
+        says_zero: "By the invented rules of the layer economy, this cell offers no timber:"
+        follows: [timber_yield, population_density, timber_price]
+        drivers:
+          offer: {unit: "loads/km²/yr"}
+          price: {unit: "marks/load", aside: true}
+          part:
+            names: [sells, buys, keeps, no_market, not_traded]
+        cases:
+          - when: {part: no_market}
+            says: "By the invented rules of the layer economy, this cell offers no timber: nobody lives here, or no open way leads to a market town."
+            follows: [market]
+          - when: {part: not_traded}
+            says: "By the invented rules of the layer economy, this cell offers no timber: no settled cell of this world does, and the good has no market."
+            follows: [timber_yield, population_density]
+      timber_demand:
+        says: "By the invented rules of the layer economy, the people of this cell want {value} of timber: {people} live here, each wants the layer's need at the reference price, and a higher price makes them want less; the price here is {price}."
+        follows: [population_density, timber_price]
+        drivers:
+          people: {unit: "people/km²"}
+          price: {unit: "marks/load", aside: true}
+          part:
+            names: [sells, buys, keeps, no_market, not_traded]
+        cases:
+          - when: {part: no_market}
+            says: "By the invented rules of the layer economy, nobody here wants timber: nobody lives here, or no open way leads to a market town."
+            follows: [market]
+          - when: {part: not_traded}
+            says: "By the invented rules of the layer economy, the people here go without timber: no settled cell of this world offers it, and it has no market."
+            follows: [population_density]
+      timber_price:
+        says: "By the invented rules of the layer economy, timber costs {value} here:"
+        says_missing: "By the invented rules of the layer economy, timber has no price here:"
+        drivers:
+          part:
+            names: [sells, buys, keeps, no_market, not_traded]
+            says_by:
+              sells: "this cell offers more than its people want and sells the rest at its market town, where the price is {town_price}; the seller bears the carriage, {markup} of the price"
+              buys: "the people here want more than the cell offers and buy the rest at its market town, where the price is {town_price}; the buyer bears the carriage, {markup} of the price"
+              keeps: "at this price the cell's own supply meets its own demand, and the price at its market town, {town_price}, is not far enough from it to pay the carriage either way ({markup} of the price)"
+              no_market: "nobody lives here, or no open way leads to a market town"
+              not_traded: "no settled cell of this world offers it"
+            follows_by:
+              sells: [timber_supply, market_markup]
+              buys: [timber_demand, market_markup]
+              keeps: [timber_supply, timber_demand]
+              no_market: [market]
+          town_price: {unit: "marks/load", aside: true}
+          markup: {unit: percent_from_share, aside: true}
+      salt_supply:
+        says: "By the invented rules of the layer economy, this cell offers {value} of salt: its people would work {offer} of what its land could yield at the reference price, and a higher price draws out more; the price here is {price}."
+        says_zero: "By the invented rules of the layer economy, this cell offers no salt:"
+        follows: [salt_yield, population_density, salt_price]
+        drivers:
+          offer: {unit: "loads/km²/yr"}
+          price: {unit: "marks/load", aside: true}
+          part:
+            names: [sells, buys, keeps, no_market, not_traded]
+        cases:
+          - when: {part: no_market}
+            says: "By the invented rules of the layer economy, this cell offers no salt: nobody lives here, or no open way leads to a market town."
+            follows: [market]
+          - when: {part: not_traded}
+            says: "By the invented rules of the layer economy, this cell offers no salt: no settled cell of this world does, and the good has no market."
+            follows: [salt_yield, population_density]
+      salt_demand:
+        says: "By the invented rules of the layer economy, the people of this cell want {value} of salt: {people} live here, each wants the layer's need at the reference price, and a higher price makes them want less; the price here is {price}."
+        follows: [population_density, salt_price]
+        drivers:
+          people: {unit: "people/km²"}
+          price: {unit: "marks/load", aside: true}
+          part:
+            names: [sells, buys, keeps, no_market, not_traded]
+        cases:
+          - when: {part: no_market}
+            says: "By the invented rules of the layer economy, nobody here wants salt: nobody lives here, or no open way leads to a market town."
+            follows: [market]
+          - when: {part: not_traded}
+            says: "By the invented rules of the layer economy, the people here go without salt: no settled cell of this world offers it, and it has no market."
+            follows: [population_density]
+      salt_price:
+        says: "By the invented rules of the layer economy, salt costs {value} here:"
+        says_missing: "By the invented rules of the layer economy, salt has no price here:"
+        drivers:
+          part:
+            names: [sells, buys, keeps, no_market, not_traded]
+            says_by:
+              sells: "this cell offers more than its people want and sells the rest at its market town, where the price is {town_price}; the seller bears the carriage, {markup} of the price"
+              buys: "the people here want more than the cell offers and buy the rest at its market town, where the price is {town_price}; the buyer bears the carriage, {markup} of the price"
+              keeps: "at this price the cell's own supply meets its own demand, and the price at its market town, {town_price}, is not far enough from it to pay the carriage either way ({markup} of the price)"
+              no_market: "nobody lives here, or no open way leads to a market town"
+              not_traded: "no settled cell of this world offers it"
+            follows_by:
+              sells: [salt_supply, market_markup]
+              buys: [salt_demand, market_markup]
+              keeps: [salt_supply, salt_demand]
+              no_market: [market]
+          town_price: {unit: "marks/load", aside: true}
+          markup: {unit: percent_from_share, aside: true}
+      ore_supply:
+        says: "By the invented rules of the layer economy, this cell offers {value} of ore: its people would work {offer} of what its land could yield at the reference price, and a higher price draws out more; the price here is {price}."
+        says_zero: "By the invented rules of the layer economy, this cell offers no ore:"
+        follows: [ore_yield, population_density, ore_price]
+        drivers:
+          offer: {unit: "loads/km²/yr"}
+          price: {unit: "marks/load", aside: true}
+          part:
+            names: [sells, buys, keeps, no_market, not_traded]
+        cases:
+          - when: {part: no_market}
+            says: "By the invented rules of the layer economy, this cell offers no ore: nobody lives here, or no open way leads to a market town."
+            follows: [market]
+          - when: {part: not_traded}
+            says: "By the invented rules of the layer economy, this cell offers no ore: no settled cell of this world does, and the good has no market."
+            follows: [ore_yield, population_density]
+      ore_demand:
+        says: "By the invented rules of the layer economy, the people of this cell want {value} of ore: {people} live here, each wants the layer's need at the reference price, and a higher price makes them want less; the price here is {price}."
+        follows: [population_density, ore_price]
+        drivers:
+          people: {unit: "people/km²"}
+          price: {unit: "marks/load", aside: true}
+          part:
+            names: [sells, buys, keeps, no_market, not_traded]
+        cases:
+          - when: {part: no_market}
+            says: "By the invented rules of the layer economy, nobody here wants ore: nobody lives here, or no open way leads to a market town."
+            follows: [market]
+          - when: {part: not_traded}
+            says: "By the invented rules of the layer economy, the people here go without ore: no settled cell of this world offers it, and it has no market."
+            follows: [population_density]
+      ore_price:
+        says: "By the invented rules of the layer economy, ore costs {value} here:"
+        says_missing: "By the invented rules of the layer economy, ore has no price here:"
+        drivers:
+          part:
+            names: [sells, buys, keeps, no_market, not_traded]
+            says_by:
+              sells: "this cell offers more than its people want and sells the rest at its market town, where the price is {town_price}; the seller bears the carriage, {markup} of the price"
+              buys: "the people here want more than the cell offers and buy the rest at its market town, where the price is {town_price}; the buyer bears the carriage, {markup} of the price"
+              keeps: "at this price the cell's own supply meets its own demand, and the price at its market town, {town_price}, is not far enough from it to pay the carriage either way ({markup} of the price)"
+              no_market: "nobody lives here, or no open way leads to a market town"
+              not_traded: "no settled cell of this world offers it"
+            follows_by:
+              sells: [ore_supply, market_markup]
+              buys: [ore_demand, market_markup]
+              keeps: [ore_supply, ore_demand]
+              no_market: [market]
+          town_price: {unit: "marks/load", aside: true}
+          markup: {unit: percent_from_share, aside: true}
+      wares_supply:
+        says: "By the invented rules of the layer economy, this cell offers {value} of wares: its townsfolk would make {offer} at the reference price, and a higher price draws out more; the price here is {price}."
+        says_zero: "By the invented rules of the layer economy, this cell offers no wares:"
+        follows: [town_population, wares_price]
+        drivers:
+          offer: {unit: "loads/km²/yr"}
+          price: {unit: "marks/load", aside: true}
+          part:
+            names: [sells, buys, keeps, no_market, not_traded]
+        cases:
+          - when: {part: no_market}
+            says: "By the invented rules of the layer economy, this cell offers no wares: nobody lives here, or no open way leads to a market town."
+            follows: [market]
+          - when: {part: not_traded}
+            says: "By the invented rules of the layer economy, this cell offers no wares: no settled cell of this world does, and the good has no market."
+            follows: [town_population]
+      wares_demand:
+        says: "By the invented rules of the layer economy, the people of this cell want {value} of wares: {people} live here, each wants the layer's need at the reference price, and a higher price makes them want less; the price here is {price}."
+        follows: [population_density, wares_price]
+        drivers:
+          people: {unit: "people/km²"}
+          price: {unit: "marks/load", aside: true}
+          part:
+            names: [sells, buys, keeps, no_market, not_traded]
+        cases:
+          - when: {part: no_market}
+            says: "By the invented rules of the layer economy, nobody here wants wares: nobody lives here, or no open way leads to a market town."
+            follows: [market]
+          - when: {part: not_traded}
+            says: "By the invented rules of the layer economy, the people here go without wares: no settled cell of this world offers it, and it has no market."
+            follows: [population_density]
+      wares_price:
+        says: "By the invented rules of the layer economy, wares costs {value} here:"
+        says_missing: "By the invented rules of the layer economy, wares has no price here:"
+        drivers:
+          part:
+            names: [sells, buys, keeps, no_market, not_traded]
+            says_by:
+              sells: "this cell offers more than its people want and sells the rest at its market town, where the price is {town_price}; the seller bears the carriage, {markup} of the price"
+              buys: "the people here want more than the cell offers and buy the rest at its market town, where the price is {town_price}; the buyer bears the carriage, {markup} of the price"
+              keeps: "at this price the cell's own supply meets its own demand, and the price at its market town, {town_price}, is not far enough from it to pay the carriage either way ({markup} of the price)"
+              no_market: "nobody lives here, or no open way leads to a market town"
+              not_traded: "no settled cell of this world offers it"
+            follows_by:
+              sells: [wares_supply, market_markup]
+              buys: [wares_demand, market_markup]
+              keeps: [wares_supply, wares_demand]
+              no_market: [market]
+          town_price: {unit: "marks/load", aside: true}
+          markup: {unit: percent_from_share, aside: true}

@@ -1,0 +1,10 @@
+# The fantasy layer "enchanted-economy": the whole magic system and the economy on one world. It adds nothing of its own:
+# it needs the layers enchanted (which lays magic, magic-warming and realm) and economy, and the engine lays them first.
+#
+# Off unless asked for: `python -m worldengine build --fantasy enchanted-economy`, `scripts/run.sh --fantasy
+# enchanted-economy`, or the control panel's boxes "Magic" and "Trade" together. The world is then the enchanted world
+# (magic changes its weather), with people, goods and trade on it. The two do not know of each other yet: no good is
+# magical, and mana has no price. Invented, both: a rule of either layer is no claim about any real world.
+about: "The whole magic system and the economy on one world: the layers enchanted and economy, laid together; this layer adds nothing of its own, and neither of the two yet reads the other. Invented: a rule of either layer is no claim about any real world."
+needs: [enchanted, economy]
+adds: {}

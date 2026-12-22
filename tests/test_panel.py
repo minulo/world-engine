@@ -608,7 +608,7 @@ def test_the_settings_are_kept_and_checked(tmp_path, run_dir):
     (run_dir / "panel.json").write_text("{not json")
     assert control.load_settings(tmp_path)["port"] == 8765
     (run_dir / "panel.json").write_text(json.dumps({"port": "8765; rm", "world": 3, "shortcuts": "x", "magic": "yes"}))
-    assert control.load_settings(tmp_path) == {"port": 8765, "world": "worlds/first.zarr", "magic": False, "shortcuts": []}
+    assert control.load_settings(tmp_path) == {"port": 8765, "world": "worlds/first.zarr", "magic": False, "trade": False, "shortcuts": []}
 
 
 def test_the_magic_box_names_its_own_world_and_passes_the_layer_to_the_launcher(tmp_path, run_dir, monkeypatch):
@@ -694,6 +694,46 @@ def test_a_seed_chooses_its_world_as_the_launchers_name_it_and_reaches_the_launc
     c.start()
     c.wait_running(30)
     assert asked == [(tmp_path / "worlds" / "preview-seed41.zarr", None, 41)]
+
+
+def test_the_trade_box_names_its_layer_and_world_alone_and_with_magic(tmp_path, run_dir, monkeypatch):
+    """The box "Trade": a world that Start builds gets the invented layer economy; with the box "Magic" too, the layer
+    that lays both (the launchers take one layer). The world follows, as the launchers name it, and back; the choice
+    is kept; and an upgrade deletes the default worlds of every layer."""
+    assert [control.layer_for(m, t) for m, t in ((False, False), (True, False), (False, True), (True, True))] == \
+        [None, "enchanted", "economy", "enchanted-economy"]
+    for layer in ("enchanted", "economy", "enchanted-economy"):
+        assert (ROOT / "data" / "fantasy" / f"{layer}.yaml").exists()
+    assert control.world_for(None, False, True) == control.TRADE_WORLD == "worlds/first-economy.zarr"
+    assert control.world_for(None, True, True) == control.BOTH_WORLD == "worlds/first-enchanted-economy.zarr"
+    assert control.world_for(7, False, True) == "worlds/preview-seed7-economy.zarr"
+    assert control.world_for(7, True, True) == "worlds/preview-seed7-enchanted-economy.zarr"
+    assert [control.seed_of(control.world_for(7, m, t)) for m in (False, True) for t in (False, True)] == [7, 7, 7, 7]
+    assert {control.TRADE_WORLD, control.BOTH_WORLD, control.MAGIC_WORLD, control.DEFAULT_WORLD} <= set(control.ENGINE_WORLDS)
+    c = control.Controller(tmp_path)
+    assert not c.trade and c.layer is None
+    c.set_settings(trade=True)
+    assert c.trade and c.world == control.TRADE_WORLD and c.layer == "economy"
+    c.set_settings(magic=True)
+    assert c.world == control.BOTH_WORLD and c.layer == "enchanted-economy"
+    again = control.Controller(tmp_path)
+    assert again.trade and again.magic and again.world == control.BOTH_WORLD
+    again.set_settings(seed="9")
+    assert again.world == "worlds/preview-seed9-enchanted-economy.zarr"
+    again.set_settings(magic=False)
+    assert again.world == "worlds/preview-seed9-economy.zarr" and again.layer == "economy"
+    again.set_settings(trade=False, world="worlds/mine.zarr")
+    assert again.world == "worlds/mine.zarr" and again.layer is None       # a world of one's own choosing stays
+    asked = []
+
+    def launcher(port, world, repo, fantasy=None, seed=None):
+        asked.append((world, fantasy, seed))
+        return [sys.executable, "-c", "pass"]
+    monkeypatch.setattr(control, "launcher_command", launcher)
+    again.set_settings(port=free_port(), seed="9", magic=True, trade=True)
+    again.start()
+    again.wait_running(30)
+    assert asked == [(tmp_path / "worlds" / "preview-seed9-enchanted-economy.zarr", "enchanted-economy", 9)]
 
 
 def test_a_seed_that_is_not_one_is_refused_and_changes_nothing(tmp_path, run_dir):

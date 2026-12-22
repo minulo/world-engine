@@ -203,6 +203,31 @@ def test_the_invented_names_are_the_same_for_the_same_seed_and_none_is_used_twic
 
 
 @needs_node
+def test_the_marks_of_trade_name_each_town_once_and_order_the_ways_by_their_loads():
+    """The layer economy on the map: from the table of towns and the table of route steps, each town with a name of its
+    own (the same for the same seed, others for another), and each way's cells in the order travelled, the lightest
+    way first so that the heaviest is drawn over the others. A world without the layer's tables has no trade to show."""
+    towns = {"cell": [40, 7, 300, 12], "townsfolk": [9000.0, 7000.0, 6000.0, 5000.0]}
+    steps = {"route": [0, 0, 0, 1, 1, 2, 2, 2, 2], "cell": [40, 41, 7, 7, 300, 12, 13, 14, 40], "loads": [5.0, 5.0, 5.0, 90.0, 90.0, 20.0, 20.0, 20.0, 20.0]}
+    expr = ("(() => { const a = Atlas.tradeMarks(given.seed, given.towns, given.steps), b = Atlas.tradeMarks(given.seed, given.towns, given.steps),"
+            " c = Atlas.tradeMarks(given.seed + 1, given.towns, given.steps);"
+            " const has = (fields, tables) => Atlas.hasTrade({ fields, tables });"
+            " return { a, same: JSON.stringify(a) === JSON.stringify(b), other: c.towns.map((t) => t.name),"
+            "   has: [has({ market: {}, town_population: {} }, ['towns', 'route_steps', 'lakes']), has({ market: {}, town_population: {} }, ['lakes']),"
+            "         has({ biome: {} }, ['towns', 'route_steps']), has({ market: {}, town_population: {} }, undefined)] }; })()")
+    got = atlas_js(expr, seed=20261004, towns=towns, steps=steps)
+    marks = got["a"]
+    names = [t["name"] for t in marks["towns"]]
+    assert got["same"] and names != got["other"] and len(set(names)) == 4 and all(re.fullmatch(r"[A-Z][a-z]{2,12}", n) for n in names)
+    assert [t["cell"] for t in marks["towns"]] == towns["cell"] and [t["rank"] for t in marks["towns"]] == [0, 1, 2, 3]
+    assert [(r["cells"], r["loads"]) for r in marks["routes"]] == [([40, 41, 7], 5.0), ([12, 13, 14, 40], 20.0), ([7, 300], 90.0)]
+    assert marks["most"] == 90.0 and marks["mostFolk"] == 9000.0
+    assert got["has"] == [True, False, False, False]
+    page, viewer = (VIEWER / "index.html").read_text(encoding="utf-8"), (VIEWER / "viewer.js").read_text(encoding="utf-8")
+    assert '<label class="check" id="traderow" hidden>' in page and '$("traderow").hidden = !Atlas.hasTrade(w);' in viewer
+
+
+@needs_node
 def test_the_magic_layers_marks_are_lines_not_nets():
     """Plate lines as a tree through their cells (each cell joined once), river lines along the water's way, the
     nexus cells, and the wellsprings with their mana among the wellsprings'."""
