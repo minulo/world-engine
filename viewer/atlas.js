@@ -509,6 +509,8 @@ const Atlas = (() => {
     Atlas.getBuffer = getBuffer;
   }
   async function setMagic(on, state) {
+    if (on && !hasMagic(state.world)) { show.magic = false;
+      throw new Error("this world was built without the magic layer. In the control panel, tick Magic and press Start to build a world that has it"); }
     show.magic = on;
     if (on && !magic) await loadMagic(state, Atlas.getBuffer);
   }

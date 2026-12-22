@@ -257,3 +257,16 @@ def test_a_river_is_not_drawn_across_a_lake_and_only_the_main_stem_swells():
     across = np.array(draw_js("Array.from(riverParts(Float32Array.from(given.xyz), Int32Array.from(given.recv), Float32Array.from(given.flow), given.sea, 50, given.lake))",
                               xyz=xyz, recv=recv, flow=flow, sea=sea, lake=lake)).reshape(-1, 8)
     assert not any(np.allclose(p[3:6], m.xyz[c], atol=1e-5) for p in across)          # nothing drawn from b to c: both are lake
+
+
+def test_what_the_page_hides_stays_hidden_whatever_its_other_rules_say():
+    """The page hides a row for a world that has no use for it with the attribute `hidden` (the box "Magic on the map"
+    on a world without the magic layer). A rule of the stylesheet that sets `display` on such an element (label.check,
+    .row) outranks the browser's own rule for the attribute, so the stylesheet must say that hidden is hidden; without
+    it the box stood on every world, and on a plain one it could only fail."""
+    css, page = (VIEWER / "style.css").read_text(encoding="utf-8"), (VIEWER / "index.html").read_text(encoding="utf-8")
+    assert re.search(r"^\[hidden\]\s*\{\s*display:\s*none\s*!important;\s*\}", css, re.M)
+    row = re.search(r'<label class="check" id="magicrow" hidden>', page)
+    assert row and re.search(r"^label\.check\s*\{[^}]*display:", css, re.M)       # the row is one such element
+    atlas = (VIEWER / "atlas.js").read_text(encoding="utf-8")
+    assert "if (on && !hasMagic(state.world))" in atlas and "built without the magic layer" in atlas

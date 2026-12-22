@@ -4680,3 +4680,16 @@ box "Magic on the map" did nothing, and there was no way to make a new map witho
 - How much smoother it is on a Mac with a graphics card, and in Safari: neither can be run here.
 - Why the magic box failed on the owner's Mac: the note will now say.
 
+### 39.3 Why the magic box did nothing: it stood on worlds without magic (2026-12-22)
+
+The note of this section did its work: on the owner's Mac it said `undefined is not an object (evaluating
+'f.ley_line.categories')`. The world was the plain one, which has no ley lines, and the box "Magic on the map" should
+not have been on the page at all. The page hides the box's row with the attribute `hidden` on a world without the magic
+layer, but the stylesheet's rule for the row (`label.check { display: block }`) outranks the browser's own rule for
+that attribute, so the row stood on every world, and on a plain one the box could only fail. The stylesheet now says
+`[hidden] { display: none !important; }`, and the atlas refuses the magic of a world without the layer in words (tick
+Magic in the panel and press Start). Checked in headless Chromium [MEASURED]: on the plain default world the row is not
+shown and no element with `hidden` is; on the world with the layer magic the row is shown and its marks load.
+`tests/test_viewer_draw.py` holds the stylesheet's rule and the refusal. The earlier check had only ever opened a
+world with magic, where the row is meant to show.
+
