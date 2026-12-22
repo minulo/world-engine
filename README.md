@@ -216,6 +216,18 @@ not stored; section 33), and draws from those. Over the map lie place names, a c
 seas, highlands, the largest rivers, lakes) is the world's own. On a world with the invented layer magic, a box draws
 its ley lines and wellsprings (section 34).
 
+**An economy, as a switch.** The control panel's box **Trade** (or `--fantasy economy`) builds a world with people and
+trade on it, an invented layer that reads the world and changes nothing of it. What land and water could yield of
+grain, herds, fish, timber, salt and ore follows from the world's own climate, soils, rocks, rivers and seas; people
+live where that feeds them, and market towns stand where the most are within reach of each other, a coast and a river.
+Each of seven goods (those six and the wares that townsfolk make) has in every settled cell a supply that rises with
+its price and a demand that falls with it; carriage costs least by sea, more by river, most over land; and the towns
+trade until every town's market clears. On the default world: 329 million people, 148 market towns, the largest of
+162,000; salt is the most traded good (54 % of it crosses from one town's market to another's), and three quarters of
+the cells on the larger ways of trade are sea [MEASURED on 2026-12-22, preview mesh, seed 20261004]. The viewer draws
+the towns, with names of its own invention, and the ways of trade. Every rule is made up and labelled so; the model
+and its limits are in docs/BUILD_NOTES.md, section 40.
+
 **A magic system, as a switch.** The control panel's box **Magic** (or `--fantasy enchanted`) builds a world with the
 whole invented magic system: mana, which then changes the world (its heat warms it, tempest mana calls rain over
 land, and where it gathers it works wonders: sky isles, crystal wastes, ember fields, rime groves, storm crowns,

@@ -107,6 +107,7 @@ class WorldService:
         return {"meta": a["meta"], "planet": a["planet"], "seed": a["seed"],
                 "fields": {n: a["fields"][n] for n in stored}, "lineage": a["lineage"], "models": a.get("models", {}),
                 "notices": notices, "warnings": self.warnings(), "colors": a.get("category_colors", {}),
+                "tables": sorted(self.view.table_names()),
                 "engine_version": a.get("engine_version"),
                 "history": self.view.history() if hasattr(self.view, "history") else {"rounds": [], "times_my": [], "fields": []},
                 "weather": self.weather_info()}
@@ -305,6 +306,17 @@ class WorldService:
     def field(self, name, month=None, part=None) -> bytes:
         return np.ascontiguousarray(self._plane(name, month, part), dtype="<f4").tobytes()
 
+    def table(self, name) -> dict:
+        """One table of the world, whole: its columns as lists, in the order of its rows. A number that is no number
+        (a price of a good that nobody offers) is given as null."""
+        if name not in self.view.table_names():
+            raise KeyError(f"the world holds no table named {name}")
+        columns = {}
+        for column, values in self.view.table(name).items():
+            a = np.asarray(values)
+            columns[column] = [None if v != v else v for v in a.tolist()] if a.dtype.kind == "f" else a.tolist()
+        return {"name": name, "rows": len(next(iter(columns.values()), [])), "columns": columns}
+
     def stats(self, name) -> dict:
         with self._lock:
             hit = self._stats.get(name)
@@ -428,6 +440,8 @@ class _Handler(BaseHTTPRequestHandler):
                 return self._send(200, s.weather(_asked(q, "name"), _asked(q, "day", int), q.get("part")), "application/octet-stream")
             if url.path == "/api/stats":
                 return self._json(s.stats(_asked(q, "name")))
+            if url.path == "/api/table":
+                return self._json(s.table(_asked(q, "name")))
             if url.path == "/api/cell":
                 return self._json(s.cell(_asked(q, "id", int)))
             if url.path == "/api/explain":

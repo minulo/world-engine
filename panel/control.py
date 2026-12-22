@@ -36,7 +36,11 @@ MAGIC = "enchanted"                        # the fantasy layer the box "Magic" l
                                            #  which lays magic, magic-warming and realm before it
 MAGIC_WORLD = "worlds/first-enchanted.zarr"   # the default world with it, as scripts/run.sh --fantasy enchanted names it
 OLD_MAGIC_WORLD = "worlds/first-magic.zarr"   # the default world of the box before it laid the whole system (layer magic alone)
-ENGINE_WORLDS = (DEFAULT_WORLD, MAGIC_WORLD, OLD_MAGIC_WORLD)   # the worlds the launcher builds by itself: an upgrade deletes them
+TRADE = "economy"                          # the fantasy layer the box "Trade" lays over: people, goods and trade
+BOTH = "enchanted-economy"                 # ... and the layer that lays the two together, for both boxes
+TRADE_WORLD = "worlds/first-economy.zarr"
+BOTH_WORLD = "worlds/first-enchanted-economy.zarr"
+ENGINE_WORLDS = (DEFAULT_WORLD, MAGIC_WORLD, TRADE_WORLD, BOTH_WORLD, OLD_MAGIC_WORLD)   # the worlds the launcher builds by itself: an upgrade deletes them
 SEED_MAX = 999_999_999                         # the panel's seeds: whole numbers from 1 to this, short enough to read and type
 SEED_WORLD = re.compile(r"^worlds/preview-seed([0-9]+)(-[a-z-]+)?\.zarr$")   # a world of a seed, as the launchers name it
 APP_NAME = "World Engine"
@@ -264,7 +268,7 @@ def worlds(repo=REPO) -> list:
 def load_settings(repo=REPO) -> dict:
     """The panel's settings in .worldengine/panel.json: the port, the world, whether a world to build gets the invented
     layer magic, and the shortcuts it installed."""
-    out = {"port": DEFAULT_PORT, "world": DEFAULT_WORLD, "magic": False, "shortcuts": []}
+    out = {"port": DEFAULT_PORT, "world": DEFAULT_WORLD, "magic": False, "trade": False, "shortcuts": []}
     try:
         saved = json.loads((run_dir(repo) / "panel.json").read_text(encoding="utf-8"))
     except (OSError, ValueError):
@@ -274,8 +278,9 @@ def load_settings(repo=REPO) -> dict:
             out["port"] = saved["port"]
         if isinstance(saved.get("world"), str) and saved["world"].strip():
             out["world"] = saved["world"]
-        if isinstance(saved.get("magic"), bool):
-            out["magic"] = saved["magic"]
+        for box in ("magic", "trade"):
+            if isinstance(saved.get(box), bool):
+                out[box] = saved[box]
         if isinstance(saved.get("shortcuts"), list):
             out["shortcuts"] = [s for s in saved["shortcuts"] if isinstance(s, str)]
     return out
@@ -348,14 +353,19 @@ def launcher_command(port, world, repo=REPO, windows=ON_WINDOWS, fantasy=None, s
         (["--fantasy", fantasy] if fantasy else []) + (["--seed", str(seed)] if seed is not None else [])
 
 
-def world_for(seed, magic) -> str:
-    """The world the panel names for a seed and the box "Magic", as the launchers name the world they build
-    (scripts/run.sh, run.ps1): without a seed the default world, worlds/first.zarr or worlds/first-enchanted.zarr;
-    with a seed N, worlds/preview-seedN.zarr or worlds/preview-seedN-enchanted.zarr. The name holds the seed, so the
-    panel keeps no seed apart from the world."""
-    if seed is None:
-        return MAGIC_WORLD if magic else DEFAULT_WORLD
-    return f"worlds/preview-seed{seed}" + (f"-{MAGIC}" if magic else "") + ".zarr"
+def layer_for(magic, trade=False):
+    """The fantasy layer that the boxes "Magic" and "Trade" ask for: none, enchanted, economy, or the layer that lays
+    both (data/fantasy/enchanted-economy.yaml). The launchers take one layer, and a layer lays the ones it needs."""
+    return (BOTH if trade else MAGIC) if magic else (TRADE if trade else None)
+
+
+def world_for(seed, magic, trade=False) -> str:
+    """The world the panel names for a seed and the boxes "Magic" and "Trade", as the launchers name the world they
+    build (scripts/run.sh, run.ps1): without a seed the default world, worlds/first.zarr, or worlds/first-LAYER.zarr
+    with the boxes' layer (layer_for); with a seed N, worlds/preview-seedN.zarr or worlds/preview-seedN-LAYER.zarr. The
+    name holds the seed, so the panel keeps no seed apart from the world."""
+    layer = layer_for(magic, trade)
+    return ("worlds/first" if seed is None else f"worlds/preview-seed{seed}") + (f"-{layer}" if layer else "") + ".zarr"
 
 
 def seed_of(world):
@@ -369,11 +379,11 @@ def named_by_panel(world) -> bool:
     return world in ENGINE_WORLDS or seed_of(world) is not None
 
 
-def world_for_magic(world, magic) -> str:
-    """The world the panel names when the box "Magic (invented physics)" is ticked or cleared: a world the panel named
-    moves to its magic world and back (the default world to worlds/first-enchanted.zarr, a seed's world to the same
-    seed's); a world of the person's own choosing stays as it is."""
-    return world_for(seed_of(world), magic) if named_by_panel(world) else world
+def world_for_magic(world, magic, trade=False) -> str:
+    """The world the panel names when the box "Magic" or the box "Trade" is ticked or cleared: a world the panel named
+    moves to the world of the boxes' layer (the default world to worlds/first-enchanted.zarr, a seed's world to the
+    same seed's); a world of the person's own choosing stays as it is."""
+    return world_for(seed_of(world), magic, trade) if named_by_panel(world) else world
 
 
 def check_seed(text):
@@ -513,11 +523,20 @@ class Controller:
         return bool(self.settings.get("magic"))
 
     @property
+    def trade(self) -> bool:
+        return bool(self.settings.get("trade"))
+
+    @property
+    def layer(self):
+        """The fantasy layer a world that Start builds is built with, by the boxes "Magic" and "Trade" (or none)."""
+        return layer_for(self.magic, self.trade)
+
+    @property
     def seed(self):
         """The seed a world that Start builds is built from: the one in the world's name, or None (the default seed)."""
         return seed_of(self.world)
 
-    def set_settings(self, port=None, world=None, magic=None, seed=None):
+    def set_settings(self, port=None, world=None, magic=None, seed=None, trade=None):
         """Change the settings. `seed`: a seed (or its text from the panel's box), which chooses that seed's world;
         "" chooses the default world; None leaves the world as it is."""
         port = check_port(port) if port is not None else None          # all is checked before anything changes
@@ -526,11 +545,12 @@ class Controller:
             self.settings["port"] = port
         if world is not None and str(world).strip():
             self.settings["world"] = str(world).strip()
-        if magic is not None and bool(magic) != self.magic:
-            self.settings["magic"] = bool(magic)
-            self.settings["world"] = world_for_magic(self.settings["world"], bool(magic))
+        boxes = (self.magic if magic is None else bool(magic), self.trade if trade is None else bool(trade))
+        if boxes != (self.magic, self.trade):
+            self.settings["magic"], self.settings["trade"] = boxes
+            self.settings["world"] = world_for_magic(self.settings["world"], *boxes)
         if seed is not None:
-            self.settings["world"] = world_for(chosen, self.magic)
+            self.settings["world"] = world_for(chosen, self.magic, self.trade)
         try:
             save_settings(self.settings, self.repo)
         except OSError:
@@ -658,7 +678,7 @@ class Controller:
         if probe(port).kind == "other":
             raise ControlError(f"Another program uses port {port}. Close it, or choose another port in the panel.")
         cmd = self._launcher(port, self.world_path()) if callable(self._launcher) else \
-            launcher_command(port, self.world_path(), self.repo, fantasy=MAGIC if self.magic else None, seed=self.seed)
+            launcher_command(port, self.world_path(), self.repo, fantasy=self.layer, seed=self.seed)
         run_dir(self.repo).mkdir(parents=True, exist_ok=True)
         env = {**os.environ, "PYTHONUNBUFFERED": "1", "PYTHONIOENCODING": "utf-8"}
         kwargs = {"creationflags": NO_WINDOW | subprocess.CREATE_NEW_PROCESS_GROUP} if ON_WINDOWS else {"start_new_session": True}
@@ -722,7 +742,7 @@ class Controller:
         draw = draw or random.SystemRandom()
         for _ in range(100):
             seed = draw.randint(1, SEED_MAX)
-            if not self.world_path(world_for(seed, self.magic)).exists():
+            if not self.world_path(world_for(seed, self.magic, self.trade)).exists():
                 return seed
         raise ControlError("Could not find a seed whose world is not built yet.")
 

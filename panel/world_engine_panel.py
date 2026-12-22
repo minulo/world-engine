@@ -198,17 +198,17 @@ class Panel:
         self.world_var = tk.StringVar(value=self.c.world)
         self.world_box = ttk.Combobox(settings, textvariable=self.world_var, values=self._worlds())
         self.world_box.grid(row=0, column=3, columnspan=2, sticky="ew", padx=(6, 0))
-        ttk.Label(settings, text="Version").grid(row=2, column=0, sticky="w", pady=(6, 0))     # row 1: the Magic box
+        ttk.Label(settings, text="Version").grid(row=3, column=0, sticky="w", pady=(6, 0))     # rows 1 and 2: the boxes Magic and Trade
         self.version_var = tk.StringVar()
         self.version_box = ttk.Combobox(settings, textvariable=self.version_var, state="readonly")
-        self.version_box.grid(row=2, column=1, columnspan=3, sticky="ew", padx=(6, 6), pady=(6, 0))
+        self.version_box.grid(row=3, column=1, columnspan=3, sticky="ew", padx=(6, 6), pady=(6, 0))
         self.version_box.bind("<<ComboboxSelected>>", lambda e: self._say_version())
         self.check_button = ttk.Button(settings, text="Check for new", command=self.on_check)
-        self.check_button.grid(row=2, column=4, sticky="e", pady=(6, 0))
+        self.check_button.grid(row=3, column=4, sticky="e", pady=(6, 0))
         self.check_button.bind("<Enter>", lambda e: self.hint.configure(text=HINTS["check"]))
         self.check_button.bind("<Leave>", lambda e: self.hint.configure(text=""))
         self.version_note = ttk.Label(settings, style="Small.TLabel", wraplength=480, justify="left")
-        self.version_note.grid(row=3, column=0, columnspan=5, sticky="w", pady=(4, 0))
+        self.version_note.grid(row=4, column=0, columnspan=5, sticky="w", pady=(4, 0))
         settings.bind("<Configure>", lambda e: self.version_note.configure(wraplength=max(200, e.width - 30)))
         for w in (self.port_entry, self.world_box):
             w.bind("<FocusOut>", lambda e: self.apply_settings(quiet=True))
@@ -218,6 +218,9 @@ class Panel:
         self.magic_var = tk.BooleanVar(value=self.c.magic)        # the invented layer magic, for a world that is built
         self.magic_box = ttk.Checkbutton(settings, text="Magic: mana, its effects on the world, the Realm (invented)", variable=self.magic_var, command=self.on_magic)
         self.magic_box.grid(row=1, column=2, columnspan=2, sticky="w", pady=(4, 0))
+        self.trade_var = tk.BooleanVar(value=self.c.trade)        # the invented layer economy, for a world that is built
+        self.trade_box = ttk.Checkbutton(settings, text="Trade: people, towns, goods, prices and routes (invented)", variable=self.trade_var, command=self.on_magic)
+        self.trade_box.grid(row=2, column=2, columnspan=3, sticky="w", pady=(2, 0))
         ttk.Label(settings, text="Seed").grid(row=1, column=0, sticky="w", pady=(4, 0))
         self.seed_var = tk.StringVar(value=self._seed_text())      # the seed is in the world's name: one follows the other
         self.seed_entry = ttk.Entry(settings, textvariable=self.seed_var, width=11)
@@ -253,7 +256,7 @@ class Panel:
 
     def _worlds(self):
         found = control.worlds(self.c.repo)
-        default = control.MAGIC_WORLD if self.c.magic else control.DEFAULT_WORLD
+        default = control.world_for(None, self.c.magic, self.c.trade)
         return found if default in found else [default] + found
 
     # ------------------------------------------------------------------ showing the state
@@ -285,7 +288,7 @@ class Panel:
         allowed = button_states(st, self.action)
         for name, b in self.buttons.items():
             b.state(["!disabled"] if allowed.get(name, True) else ["disabled"])
-        for w in (self.port_entry, self.world_box, self.magic_box, self.seed_entry):
+        for w in (self.port_entry, self.world_box, self.magic_box, self.trade_box, self.seed_entry):
             w.state(["!disabled"] if allowed["settings"] else ["disabled"])
         self.new_button.state(["!disabled"] if allowed["new"] else ["disabled"])
         for w in (self.version_box, self.check_button):       # a version is chosen for Upgrade, so with Upgrade
@@ -406,12 +409,14 @@ class Panel:
         return "" if self.c.seed is None else str(self.c.seed)
 
     def on_magic(self):
-        """The box "Magic": a world built from now on gets the invented magic system (the layer enchanted, with the layers
-        it needs), and the default world gives way to worlds/first-enchanted.zarr (and back)."""
+        """The boxes "Magic" and "Trade": a world built from now on gets the invented magic system (the layer enchanted,
+        with the layers it needs), the invented economy (the layer economy), or both, and a world the panel named gives
+        way to the world of that layer (worlds/first-enchanted.zarr, worlds/first-economy.zarr, ...) and back."""
         if not button_states(self.status, self.action)["settings"]:
             self.magic_var.set(self.c.magic)
+            self.trade_var.set(self.c.trade)
             return
-        self.c.set_settings(world=self.world_var.get(), magic=self.magic_var.get())
+        self.c.set_settings(world=self.world_var.get(), magic=self.magic_var.get(), trade=self.trade_var.get())
         self.world_var.set(self.c.world)
         self.seed_var.set(self._seed_text())
         self._wake.set()
@@ -550,7 +555,7 @@ class Panel:
         chosen, and Start builds it. The world served until now is kept, and can be chosen again under World."""
         from tkinter import messagebox
         seed = self.c.new_seed()
-        world = control.world_for(seed, self.c.magic)
+        world = control.world_for(seed, self.c.magic, self.c.trade)
         if not messagebox.askokcancel(
                 "Build a new world?", f"Build a new planet from the seed {seed}, as {world}?\n\nThe engine is stopped "
                 f"first if it runs. Building it takes one to two minutes{', about three with Magic' if self.c.magic else ''}. "
@@ -768,7 +773,7 @@ def seed_box_test(root, panel) -> list:
         root.update()
         panel.seed_var.set("7")
         panel.apply_settings(quiet=True)
-        if panel.world_var.get() != control.world_for(7, panel.c.magic):
+        if panel.world_var.get() != control.world_for(7, panel.c.magic, panel.c.trade):
             problems.append(f"the seed 7 chose the world {panel.world_var.get()!r}")
         panel.world_var.set("worlds/mine.zarr")
         panel.apply_settings(quiet=True)

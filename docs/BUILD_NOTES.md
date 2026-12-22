@@ -4693,3 +4693,120 @@ shown and no element with `hidden` is; on the world with the layer magic the row
 `tests/test_viewer_draw.py` holds the stylesheet's rule and the refusal. The earlier check had only ever opened a
 world with magic, where the row is meant to show.
 
+## 40. An economy: people, goods, supply and demand, and trade (2026-12-22)
+
+The owner asked for "an economy system, at least in terms of supplies and demands for goods in a trading system". The
+engine's physics holds no people, so this is an invented layer, like the magic: `data/fantasy/economy.yaml`, off unless
+asked for (`--fantasy economy`, the panel's box **Trade**). It reads the world and changes nothing of it: its three
+processes run once, after the climate has settled, and a world built with it is the plain world, bit for bit, with
+33 fields and four tables beside it. Every rule and constant is invented [INVENTED] and every answer says so. A "load"
+is the layer's measure of goods (about a tonne), a "mark" its money.
+
+### 40.1 The model
+
+**Harvest** (`processes/harvest_land_and_sea.py`): what each cell could yield in a year, per km², from the world's own
+fields. With E the year's evapotranspiration, plants grow as `growth = 1 - exp(-E / 700 mm)`. Then
+
+    grain   = 10 * growth * soil_fertility * (share of months at 5 °C or more) / (1 + slope / 0.004) * arable(biome)
+    herds   = 1.2 * growth * pasture(biome)            timber = 15 * growth * woods(biome)
+    fish    = 0.8 * (share of neighbours that are sea) * richness + 1.0 * lake_fraction + 0.15 * Q / (Q + 2000 m³/s)
+              richness of a sea: (1 + upwelling / 0.25 m/day, where water wells up) * the share of months free of ice
+    salt    = 1.2 * (share of neighbours that are sea) * aridity + 0.4 * aridity where aridity >= 0.75
+              aridity = 1 - rain / the air's demand for water, of the year
+    ore     = by rock (volcanic arc 0.16, young fold belt 0.11, rift 0.06, old roots 0.05, platform 0.01)
+              * (1 + volcanism) * (0.5 + 0.5 * slope / (slope + 0.004))
+
+The sea and land under ice all year yield nothing. The three shares by biome are a table of the layer.
+
+**Settlement** (`processes/settlement_food.py`): `people per km² = 0.55 * (grain + 1.5 herds + 1.2 fish) / 0.3`, a
+person eating 0.3 loads of grain or their worth; nobody where that is under 0.05. A cell's draw is its people times
+its access, `1 + 0.5 on a sea coast + Q / (Q + 3000 m³/s)`; a market town stands where the draw is the largest within
+two cells around, and holds `min(40 %, 10 % * access)` of the cell's people, if that is 5,000 or more.
+
+**Trade** (`processes/trade_markets.py`, `library/markets.py`). Carriage costs a share of a good's value per
+kilometre, so in the logarithm of the price a way's cost is the sum of its stretches: 0.4 per 1,000 km over smooth
+level land (times the biome's roughness, times `1 + slope / 0.004`), 0.15 along a river of 500 m³/s or more, 0.05 by
+sea (divided by the share of the months the sea is free of ice; a sea under ice all year is closed), and 0.04 once at
+each coast. Goods go the cheapest way (Dijkstra over the mesh, from every town). Each good multiplies the cost by its
+bulk (timber 2, ore 1.4, fish 1.2, grain 1, salt 0.7, herds 0.6, wares 0.3).
+
+Each settled cell trades at the town cheapest to reach. With `pi = ln(price / the good's reference price)`:
+
+    supply = S0 * exp(sigma * pi)      S0 = yield * area * d / (d + 2)   (d: people per km²; wares: 1 load per townsperson)
+    demand = D0 * exp(-epsilon * pi)   D0 = people * the good's need per person
+
+Alone a cell's price would be `a = ln(D0 / S0) / (sigma + epsilon)`. Carriage to its town costs c: a cell that sells
+gets the town's price less c, one that buys pays it plus c, one in between keeps its own: `pi_cell = a`, held within
+`[pi_town - c, pi_town + c]`. Between towns, merchants carry a good from s to t while the gap exceeds the carriage:
+`flow = eagerness * max(0, pi_t - pi_s - kappa_st)`, the eagerness 20 average towns' demand per unit of margin. Each
+town's price is where its market clears: what its cells bring, less what they take, less what leaves, plus what
+arrives, is nothing. Every term rises with the town's own price and falls with the others', so there is one answer;
+Newton's method on the towns' prices finds it (steps halved until the sum of squared imbalances falls; where no share
+of Newton's step helps, each town's price is moved as if the others stood still).
+
+What is stored: for each good `<good>_supply`, `_demand` (loads/km²/yr) and `_price` (marks a load); the six yields;
+`population_density`, `town_population`, `market` (the town's cell), `market_markup`, `chief_export`,
+`trade_traffic`; and the tables `towns`, `markets` (each town's price, supply, demand and net sales of each good),
+`trade_routes` (each good carried from town to town) and `route_steps` (the cells of the larger ways).
+
+### 40.2 The default world (preview mesh, seed 20261004) [MEASURED on 2026-12-22]
+
+329 million people on 2,722 of 2,829 land cells (median 2.2 per km², at most 16); 148 market towns, the largest of
+162,000 townsfolk, 6.0 million townsfolk in all; a market area holds 15 cells at the median and 70 at most. Carriage
+to market adds 27 % to the price of grain at the median and 54 % at the 90th percentile.
+
+| Good | World supply = demand (loads a year) | Price, 10th to 90th percentile (reference) | Crosses between towns' markets |
+|---|---|---|---|
+| grain | 59.9 million | 9.1 to 34.9 (10) | 7.9 % |
+| herds | 17.2 million | 16.7 to 34.8 (30) | 4.4 % |
+| fish | 12.8 million | 9.0 to 32.0 (20) | 14.2 % |
+| timber | 132.2 million | 1.2 to 11.4 (4) | 3.5 % |
+| salt | 1.76 million | 31.1 to 78.9 (60) | 54.4 % |
+| ore | 3.15 million | 40.1 to 137.9 (80) | 3.8 % |
+| wares | 5.95 million | 147 to 196 (150) | 22.7 % |
+
+Every market clears: supply equals demand for each good to the last load. 954 pairs of towns trade; the table of
+route steps holds 393 ways, three quarters of whose cells are sea. All seven markets clear in at most 72 of Newton's
+steps, and the three processes take under a second together (Harvest 0.3 s, Settlement 0.01 s, Trade 0.5 s).
+
+### 40.3 The viewer, the server and the panel
+
+- The server gives a table whole (`GET /api/table?name=`), and names a world's tables in `/api/world`.
+- The viewer's box "Trade on the map" (shown on a world with the layer, and ticked when it opens) draws the ways of
+  trade, wider with more goods, solid over land and dotted by sea, and the market towns, larger with more townsfolk,
+  the larger ones named. The names are the viewer's, made from the world's seed as the other names are; the world
+  holds none. Every field of the layer is under **Field**, family "Economy (invented)", with its "why" answer.
+- The panel's box **Trade** builds with the layer; with **Magic** too, with `enchanted-economy`, a layer that lays
+  both and adds nothing (the launchers take one layer). The world's name follows (`worlds/first-economy.zarr`,
+  `worlds/preview-seedN-enchanted-economy.zarr`).
+
+### 40.4 Checked
+
+- `tests/test_economy.py` (20 tests): the layer off by default, adding only, read by nothing else, every constant and
+  answer labelled invented; a market's arithmetic (a town alone at its own price; trade only while the gap exceeds
+  the carriage, growing with the margin; a cell that sells, buys or keeps its own price; a good nobody offers has no
+  price; 40 towns clear); Harvest's every rule; where people live and towns stand; on a small world, every market
+  clearing and the world's supply being its demand, goods going from where they are cheap to where they are dear, the
+  ways running cell to cell from town to town, carriage dearer over slope and forest and cheaper by river; and what
+  is said of a good nobody offers, a world without towns, a market that does not clear, and a land cut off by ice.
+- `tests/test_panel.py`, `test_store_server.py`, `test_viewer_draw.py`: the box Trade's layer and world alone and with
+  Magic; the server's tables; the marks of trade from the tables.
+- A build through the engine: the 71 fields of the plain world are the same, bit for bit, with the layer.
+- In headless Chromium on that world: the box is shown and ticked, 148 towns and 393 ways are drawn, no layer of the
+  sheet fails, the legend names both marks, and the page reports no error. The "why" answers of a town and of a
+  remote cell were read; one was wrong (a cell that bought grain was said to sell it) and was corrected.
+
+### 40.5 Limits
+
+1. Everything is invented and calibrated by eye on one world, so that the people number some hundreds of millions
+   and most prices lie within a few times their reference.
+2. One year is one market: no seasons, stocks, money, credit, tolls, wars or rulers; work has no price, and people
+   work only their own cell's land.
+3. A cell is one place. On the preview mesh it is 220 km across: a town is the chief town of a country, a market area
+   a handful of such cells, and a way of trade a chain of cell centres (the viewer eases its corners).
+4. Going upstream costs what going down does, and the sea has no winds or currents.
+5. The magic and the economy do not know of each other: no good is magical, and mana has no price.
+6. Trade keeps, for every town, the cheapest ways to every cell: 150 towns on the standard mesh would take some
+   300 MB. It has only been run on the preview mesh.
+7. Nobody has seen the box Trade in the panel's window on Windows or macOS, nor the overlay in Safari.
+

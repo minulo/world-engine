@@ -45,6 +45,16 @@ def test_the_layer_is_off_by_default_adds_only_and_changes_nothing_of_the_world(
     assert others == []
 
 
+def test_the_layer_that_lays_magic_and_economy_together_adds_nothing_of_its_own():
+    both = yaml.safe_load((DATA / "fantasy" / "enchanted-economy.yaml").read_text(encoding="utf-8"))
+    assert both["needs"] == ["enchanted", "economy"] and both["adds"] == {} and "Invented" in both["about"]
+    laid = Parameters(DATA, fantasy=("enchanted-economy",))
+    assert laid.fantasy == ["magic", "magic-warming", "realm", "enchanted", "economy", "enchanted-economy"]
+    assert Parameters(DATA, fantasy=("enchanted", "economy")).data["models"]["slots"] == laid.data["models"]["slots"]
+    e = Engine(DATA, profile="preview", fantasy=("enchanted-economy",))
+    assert {"Harvest", "Settlement", "Trade", "Realm", "Wonders"} <= e._tail("climate") and "Stormcalling" not in e._tail("climate")
+
+
 def test_every_constant_and_answer_of_the_layer_is_labelled_invented():
     text = (DATA / "fantasy" / "economy.yaml").read_text(encoding="utf-8")
     assert unlabelled_constants(text) == []

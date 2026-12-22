@@ -193,8 +193,10 @@ const Atlas = (() => {
   const HALO = "rgba(244, 238, 222, 0.88)";
   const placed = [];                        // the names lettered in the last drawing (for tools/viewer_check.py)
   const preparedFor = new Map();             // { key, feats, names } for each map of each world: the world's, and the Realm's
-  const show = { names: true, magic: false };
+  const show = { names: true, magic: false, trade: false };
   let magic = null;                          // the magic layer's marks, once asked for: { lines, nexus, springs }
+  let trade = null;                          // the layer economy's marks, once asked for: { towns, routes, most, mostFolk }
+  let lettered = [];                         // where the names of the last drawing stand: a town's name keeps off them
 
   function prepare(state) {
     const m = state.map, realm = m.kind === "realm", key = `${state.world.seed}:${state.world.meta.cells}:${realm ? "realm" : "world"}`;
@@ -294,6 +296,7 @@ const Atlas = (() => {
       if (!free(laid.glyphs, taken, v)) continue;
       letter(c, laid.glyphs, { ...S }, size); taken.push(...laid.glyphs); placed.push(text);
     }
+    lettered = taken;
   }
   function furnitureZones(v) {               // where the cartouche, the compass and the buttons are: no name goes there
     const z = [];
@@ -374,6 +377,90 @@ const Atlas = (() => {
   function thinPlaces(veil, least = 0.9) { const out = []; for (let i = 0; i < veil.length; i++) if (veil[i] >= least) out.push(i); return out; }
   const hasMagic = (world) => !!(world.fields.ley_line && world.fields.aura && world.fields.mana_density && world.fields.ley_line.categories && world.fields.aura.categories);
 
+  // ---------------------------------------------------------------- the layer economy: towns and the ways of trade
+  // Its marks from its tables. towns: the columns of the table of towns (cell, townsfolk), the largest first. steps: the
+  // columns of the table of route steps (route, cell, loads), each way's cells in the order travelled. Each town gets
+  // a name from the world's seed and its cell, and no two towns share one. The ways come out the lightest first, so
+  // that the heaviest is drawn last, over the others.
+  const hasTrade = (world) => !!(world.fields.market && world.fields.town_population && (world.tables || []).includes("towns") && (world.tables || []).includes("route_steps"));
+  function tradeMarks(seed, towns, steps) {
+    const word = language(`${seed}:towns`), used = new Set(), named = [];
+    for (let k = 0; k < towns.cell.length; k++) {
+      const r = random(hashText(`${seed}:town:${towns.cell[k]}`)); let name = word(r);
+      for (let tries = 0; used.has(name) && tries < 20; tries++) name = word(r);
+      used.add(name); named.push({ cell: towns.cell[k], folk: towns.townsfolk[k], name, rank: k });
+    }
+    const ways = new Map();
+    for (let k = 0; k < steps.cell.length; k++) {
+      if (!ways.has(steps.route[k])) ways.set(steps.route[k], { cells: [], loads: steps.loads[k] });
+      ways.get(steps.route[k]).cells.push(steps.cell[k]);
+    }
+    const routes = [...ways.values()].sort((a, b) => a.loads - b.loads);
+    return { towns: named, routes, most: routes.length ? routes[routes.length - 1].loads : 1, mostFolk: named.length ? named[0].folk : 1 };
+  }
+  async function loadTrade(state, getJSON) {
+    if (trade) return trade;
+    const [towns, steps] = await Promise.all([getJSON("/api/table?name=towns"), getJSON("/api/table?name=route_steps")]);
+    trade = tradeMarks(state.world.seed, towns.columns, steps.columns);
+    return trade;
+  }
+  const TRADE_INK = "#8c2f1b";
+  function drawRoutes(c, v) {               // the ways of trade: wider with more goods; dashed across the sea
+    if (!trade) return;
+    Overlay.clipToMap(c, v);
+    const xyz = state.mesh.xyz, sea = state.map.sea;
+    c.lineCap = "round"; c.lineJoin = "round"; c.strokeStyle = TRADE_INK;
+    for (const way of trade.routes) {
+      const share = Math.sqrt(way.loads / trade.most);
+      c.lineWidth = 0.7 + 2.6 * share; c.globalAlpha = 0.35 + 0.5 * share;
+      if (!way.pts) {                        // the way's line, once: through its cells, its corners eased; the towns at its ends stay put
+        const raw = way.cells.map((i) => at(xyz, i)), last = raw.length - 1;
+        way.pts = raw.map((p, k) => k === 0 || k === last ? p : unit([0, 1, 2].map((q) => (raw[k - 1][q] + 2 * p[q] + raw[k + 1][q]) / 4)));
+      }
+      for (const wet of [false, true]) {     // each way in stretches of land and of sea, each with its own stroke
+        c.setLineDash(wet ? [1, 2.2 * c.lineWidth + 2] : []); c.beginPath();
+        for (let k = 0; k + 1 < way.cells.length; k++) {
+          if ((sea[way.cells[k]] > 0.5 && sea[way.cells[k + 1]] > 0.5) !== wet) continue;
+          const a = way.pts[k], b = way.pts[k + 1], mid = unit([a[0] + b[0], a[1] + b[1], a[2] + b[2]]);
+          for (const run of Overlay.trace(v, [a, mid, b], 0.05)) { c.moveTo(run[0][0], run[0][1]); for (const q of run.slice(1)) c.lineTo(q[0], q[1]); }
+        }
+        c.stroke();
+      }
+    }
+    c.setLineDash([]); c.globalAlpha = 1;
+  }
+  const TOWN_STYLE = { weight: 600, colour: "#3a2d24" };
+  function drawTowns(c, v) {                 // the market towns: a ringed dot, larger with more townsfolk; the larger ones named
+    if (!trade) return;
+    const xyz = state.mesh.xyz, turns = v.zoom / (v.flat ? 1 : 0.92);
+    const taken = show.names ? lettered.slice() : [...furnitureZones(v)], seen = [];
+    for (const t of trade.towns) {           // the largest first: its dot and its name have the first claim on the sheet
+      const p = Overlay.project(v, at(xyz, t.cell));
+      if (p[2] < 0.15 || p[0] < 0 || p[1] < 0 || p[0] > v.W || p[1] > v.H) continue;
+      const r = 2.2 + 3.2 * Math.sqrt(t.folk / trade.mostFolk);
+      seen.push({ t, x: p[0], y: p[1], r });
+      taken.push({ x: p[0], y: p[1], r: r + 2 });
+    }
+    for (const s of seen) {
+      c.beginPath(); c.arc(s.x, s.y, s.r, 0, 7); c.fillStyle = "#f6efdc"; c.fill(); c.strokeStyle = "#2b2333"; c.lineWidth = 1.3; c.stroke();
+      c.beginPath(); c.arc(s.x, s.y, Math.max(0.9, s.r * 0.38), 0, 7); c.fillStyle = TRADE_INK; c.fill();
+    }
+    townsNamed.length = 0;
+    for (const s of seen) {
+      if (s.t.rank > 5 + 14 * Math.log2(1 + turns) * turns) continue;        // closer in, more towns are named
+      const size = 9.5 + 2.5 * Math.sqrt(s.t.folk / trade.mostFolk);
+      c.font = fontOf(TOWN_STYLE, size);
+      const w = c.measureText(s.t.name).width, gap = s.r + 4 + w / 2;
+      for (const [dx, dy] of [[gap, 0], [-gap, 0], [0, -(s.r + size * 0.8)], [0, s.r + size * 0.8]]) {     // to the right, the left, above, below
+        const laid = straight(c, s.t.name, size, 0.02, s.x + dx, s.y + dy, 0);
+        if (!free(laid.glyphs, taken.filter((z) => z.x !== s.x || z.y !== s.y), v)) continue;
+        letter(c, laid.glyphs, TOWN_STYLE, size); taken.push(...laid.glyphs); townsNamed.push(s.t.name);
+        break;
+      }
+    }
+  }
+  const townsNamed = [];                     // the towns named in the last drawing (for tools/viewer_check.py)
+
   // One small picture of each wonder, centred at (x, y), about r points across (drawn by hand on the canvas).
   function wonderGlyph(c, kind, x, y, r) {
     c.save(); c.translate(x, y); c.lineJoin = "round"; c.lineCap = "round"; c.lineWidth = 1; c.strokeStyle = "#2b2333";
@@ -443,6 +530,8 @@ const Atlas = (() => {
       }
       if (magic.thin.length) items.push([realm ? [250, 230, 170] : [123, 63, 179], "a thin place, where the veil to the Realm is torn (invented)"]);
     }
+    if (show.trade && trade && !realm) items.push([[140, 47, 27], "way of trade between two towns: wider with more goods, dotted by sea (invented)"],
+      [[246, 239, 220], "market town, larger with more townsfolk; its name is the viewer's (invented)"]);
     if (items.length) { const ul = document.createElement("ul"); for (const [rgb, text] of items) ul.append(swatchOf(rgb, text)); el.append(ul); }
     if (show.names) {
       const p = document.createElement("p"); p.className = "muted small";
@@ -503,10 +592,18 @@ const Atlas = (() => {
     Overlay.add({ name: "magic", on: (v) => mapOnly(v) && show.magic && !!magic && world(), draw: drawMagic });
     Overlay.add({ name: "wonders", on: (v) => mapOnly(v) && show.magic && !!magic && world(), draw: drawWonders });
     Overlay.add({ name: "thin places", on: (v) => mapOnly(v) && show.magic && !!magic, draw: drawThin });
+    Overlay.add({ name: "trade routes", on: (v) => mapOnly(v) && show.trade && !!trade && world(), draw: drawRoutes });
     Overlay.add({ name: "names", on: (v) => mapOnly(v) && show.names, draw: drawNames });
+    Overlay.add({ name: "towns", on: (v) => mapOnly(v) && show.trade && !!trade && world(), draw: drawTowns });
     Overlay.add({ name: "compass", on: mapOnly, draw: drawCompass });
     Overlay.add({ name: "cartouche", on: (v) => mapOnly(v) && show.names, draw: drawCartouche });
     Atlas.getBuffer = getBuffer;
+  }
+  async function setTrade(on, state, getJSON) {
+    if (on && !hasTrade(state.world)) { show.trade = false;
+      throw new Error("this world was built without the layer economy. In the control panel, tick Trade and press Start to build a world that has it"); }
+    show.trade = on;
+    if (on && !trade) await loadTrade(state, getJSON);
   }
   async function setMagic(on, state) {
     if (on && !hasMagic(state.world)) { show.magic = false;
@@ -514,6 +611,6 @@ const Atlas = (() => {
     show.magic = on;
     if (on && !magic) await loadMagic(state, Atlas.getBuffer);
   }
-  return { RULES, components, steps, shape, innermost, features, rivers, language, names, magicMarks, wonderMarks, thinPlaces, hasMagic, legend,
-           prepare, install, setMagic, show, placed, get magic() { return magic; } };
+  return { RULES, components, steps, shape, innermost, features, rivers, language, names, magicMarks, wonderMarks, thinPlaces, hasMagic, hasTrade, tradeMarks, setTrade, legend,
+           prepare, install, setMagic, show, placed, townsNamed, get magic() { return magic; }, get trade() { return trade; } };
 })();
